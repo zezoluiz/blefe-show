@@ -329,4 +329,1052 @@
 
         function savePlayers() {
             try {
-                localStorage.setItem(STORAGE_PLAYERS_KEY, J
+                localStorage.setItem(STORAGE_PLAYERS_KEY, JSON.stringify(state.players.map(({ id, name, avatar }) => ({ id, name, avatar, score: 0 }))));
+            } catch (_) {}
+        }
+
+        function loadUsedQuestions() {
+            try {
+                const raw = localStorage.getItem(STORAGE_USED_Q_KEY);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    if (Array.isArray(parsed)) state.usedQuestionIndices = parsed;
+                }
+            } catch (_) {}
+        }
+
+        function saveUsedQuestions() {
+            try {
+                localStorage.setItem(STORAGE_USED_Q_KEY, JSON.stringify(state.usedQuestionIndices));
+            } catch (_) {}
+        }
+
+        function resetQuestionHistory() {
+            state.usedQuestionIndices = [];
+            saveUsedQuestions();
+            sfxClick();
+            render();
+        }
+
+        // Preserva texto digitado ao girar a tela
+        window.addEventListener('resize', () => {
+            const nameEl = document.getElementById('new-player-name');
+            if (nameEl) state.draftPlayerName = nameEl.value;
+            const bluffEl = document.getElementById('bluff-input') || document.getElementById('online-bluff-input');
+            if (bluffEl) state.draftBluffText = bluffEl.value;
+        });
+
+        // ==========================================
+        // MODAIS
+        // ==========================================
+        function openRulesModal() {
+            sfxClick();
+            document.getElementById('rules-modal').classList.remove('hidden');
+            document.getElementById('rules-modal').classList.add('flex');
+        }
+        function closeRulesModal() {
+            document.getElementById('rules-modal').classList.add('hidden');
+            document.getElementById('rules-modal').classList.remove('flex');
+        }
+        function showScoreboardModal() {
+            sfxClick();
+            const content = document.getElementById('scoreboard-content');
+            const sorted = [...state.players].sort((a, b) => (b.score || 0) - (a.score || 0));
+            content.innerHTML = sorted.length === 0
+                ? '<p class="text-center text-sm text-slate-400 py-4">Nenhum jogador cadastrado ainda.</p>'
+                : sorted.map((p, idx) => `
+                    <div class="flex items-center justify-between p-3 rounded-xl bg-slate-800/80 border border-slate-700/70">
+                        <div class="flex items-center gap-2.5">
+                            <span class="text-xs font-extrabold text-slate-400 w-5">#${idx + 1}</span>
+                            <span class="text-2xl">${p.avatar}</span>
+                            <span class="font-bold text-sm text-white">${escapeHTML(p.name)}</span>
+                        </div>
+                        <span class="font-display font-extrabold text-indigo-300 text-base">${p.score || 0} pts</span>
+                    </div>
+                `).join('');
+            document.getElementById('scoreboard-modal').classList.remove('hidden');
+            document.getElementById('scoreboard-modal').classList.add('flex');
+        }
+        function closeScoreboardModal() {
+            document.getElementById('scoreboard-modal').classList.add('hidden');
+            document.getElementById('scoreboard-modal').classList.remove('flex');
+        }
+        function closeConfirmModal() {
+            document.getElementById('confirm-modal').classList.add('hidden');
+            document.getElementById('confirm-modal').classList.remove('flex');
+        }
+        function confirmHome() {
+            if (state.screen === 'SETUP') return;
+            document.getElementById('confirm-title').textContent = 'Voltar para o início?';
+            document.getElementById('confirm-desc').textContent = 'Você sairá da partida atual.';
+            document.getElementById('confirm-action-btn').onclick = () => {
+                closeConfirmModal();
+                if (state.online.enabled) leaveOnlineRoom();
+                else {
+                    state.screen = 'SETUP';
+                    state.draftBluffText = '';
+                    render();
+                }
+            };
+            document.getElementById('confirm-modal').classList.remove('hidden');
+            document.getElementById('confirm-modal').classList.add('flex');
+        }
+
+        // ==========================================
+        // CONTROLES LOCAIS (Setup, Jogadores, Rodadas)
+        // ==========================================
+        function setGameMode(mode) {
+            state.gameMode = mode;
+            sfxClick();
+            render();
+        }
+
+        function setTotalRounds(n) {
+            state.totalRounds = n;
+            sfxClick();
+            render();
+        }
+
+        function addPlayer() {
+            const input = document.getElementById('new-player-name');
+            const name = (input ? input.value : state.draftPlayerName).trim();
+            if (!name) return;
+            state.players.push({
+                id: 'p_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
+                name,
+                avatar: state.selectedAvatar || AVATARS[state.players.length % AVATARS.length],
+                score: 0
+            });
+            state.draftPlayerName = '';
+            state.selectedAvatar = AVATARS[(state.players.length) % AVATARS.length];
+            savePlayers();
+            sfxClick();
+            render();
+        }
+
+        function removePlayer(id) {
+            state.players = state.players.filter(p => p.id !== id);
+            savePlayers();
+            sfxClick();
+            render();
+        }
+
+        function pickNextQuestion() {
+            if (state.usedQuestionIndices.length >= QUESTIONS_BANK.length) {
+                state.usedQuestionIndices = [];
+            }
+            const available = [];
+            for (let i = 0; i < QUESTIONS_BANK.length; i++) {
+                if (!state.usedQuestionIndices.includes(i)) available.push(i);
+            }
+            const idx = available[Math.floor(Math.random() * available.length)];
+            state.usedQuestionIndices.push(idx);
+            saveUsedQuestions();
+            return QUESTIONS_BANK[idx];
+        }
+
+        function startLocalGame() {
+            if (state.players.length < 2) return;
+            state.players = state.players.map(p => ({ ...p, score: 0 }));
+            state.currentRound = 1;
+            startLocalRound();
+        }
+
+        function startLocalRound() {
+            state.currentQuestion = pickNextQuestion();
+            state.turnIndex = 0;
+            state.submissions = [];
+            state.votingOptions = [];
+            state.votes = {};
+            state.roundPointsLog = [];
+            state.draftBluffText = '';
+            state.screen = 'PASS_INPUT';
+            sfxClick();
+            render();
+        }
+
+        function submitLocalBluff() {
+            const el = document.getElementById('bluff-input');
+            const text = (el ? el.value : state.draftBluffText).trim();
+            if (!text) return;
+            const player = state.players[state.turnIndex];
+            state.submissions.push({ playerId: player.id, text, isTruthValidated: false });
+            state.draftBluffText = '';
+            sfxClick();
+            if (state.turnIndex + 1 < state.players.length) {
+                state.turnIndex++;
+                state.screen = 'PASS_INPUT';
+            } else {
+                prepareVotingOptions();
+                if (state.gameMode === 'NARRATOR') {
+                    state.screen = 'NARRATOR_PANEL';
+                    sfxReveal();
+                } else {
+                    state.turnIndex = 0;
+                    state.screen = 'PASS_VOTE';
+                }
+            }
+            render();
+        }
+
+        function prepareVotingOptions() {
+            const opts = [{
+                id: 'opt_official',
+                text: state.currentQuestion.a,
+                isOfficial: true,
+                authorIds: []
+            }];
+            state.submissions.forEach((s, idx) => {
+                opts.push({
+                    id: 'opt_' + idx + '_' + s.playerId,
+                    text: s.text,
+                    isOfficial: false,
+                    authorIds: [s.playerId]
+                });
+            });
+            state.votingOptions = shuffleArray(opts);
+        }
+
+        function castClassicVote(optionId) {
+            const voter = state.players[state.turnIndex];
+            state.votes[voter.id] = optionId;
+            sfxClick();
+            if (state.turnIndex + 1 < state.players.length) {
+                state.turnIndex++;
+                state.screen = 'PASS_VOTE';
+            } else {
+                state.screen = 'VALIDATE_TRUTH';
+                sfxReveal();
+            }
+            render();
+        }
+
+        function toggleTruthValidation(playerId) {
+            const sub = state.submissions.find(s => s.playerId === playerId);
+            if (!sub) return;
+            sub.isTruthValidated = !sub.isTruthValidated;
+            sfxClick();
+            if (state.online.enabled && state.online.role === 'HOST') {
+                fbModules.updateDoc(getRoomRef(state.online.roomCode), {
+                    submissions: state.submissions,
+                    updatedAt: Date.now()
+                });
+            } else {
+                render();
+            }
+        }
+
+        function setNarratorVote(voterId, optionId) {
+            if (!optionId) delete state.votes[voterId];
+            else state.votes[voterId] = optionId;
+            sfxClick();
+            if (state.online.enabled && state.online.role === 'HOST') {
+                fbModules.updateDoc(getRoomRef(state.online.roomCode), {
+                    votes: state.votes,
+                    updatedAt: Date.now()
+                });
+            } else {
+                render();
+            }
+        }
+
+        function finalizeRound() {
+            const log = [];
+            const playerMap = {};
+            state.players.forEach(p => { playerMap[p.id] = p; });
+            let someoneGotTruth = false;
+
+            // +2 pts para quem acertou a resposta oficial (validado pelo grupo/narrador)
+            state.submissions.forEach(s => {
+                if (s.isTruthValidated && playerMap[s.playerId]) {
+                    someoneGotTruth = true;
+                    playerMap[s.playerId].score = (playerMap[s.playerId].score || 0) + 2;
+                    log.push({ playerId: s.playerId, reason: 'Acertou na escrita', pts: 2 });
+                }
+            });
+
+            // +2 pts para quem votou na oficial; +1 pt para quem enganou alguém
+            Object.entries(state.votes).forEach(([voterId, optId]) => {
+                const opt = state.votingOptions.find(o => o.id === optId);
+                if (!opt) return;
+                if (opt.isOfficial) {
+                    someoneGotTruth = true;
+                    if (playerMap[voterId]) {
+                        playerMap[voterId].score = (playerMap[voterId].score || 0) + 2;
+                        log.push({ playerId: voterId, reason: 'Votou na resposta oficial', pts: 2 });
+                    }
+                } else {
+                    (opt.authorIds || []).forEach(authorId => {
+                        if (authorId !== voterId && playerMap[authorId]) {
+                            playerMap[authorId].score = (playerMap[authorId].score || 0) + 1;
+                            const voterName = playerMap[voterId] ? playerMap[voterId].name : 'Alguém';
+                            log.push({ playerId: authorId, reason: `Enganou ${voterName}`, pts: 1 });
+                        }
+                    });
+                }
+            });
+
+            // Pontuação do Narrador Rotativo: +2 pts se ninguém acertar a resposta oficial
+            if (state.online.enabled && state.online.roomData?.narratorMode === 'ROTATING') {
+                const narratorId = state.online.roomData.currentNarratorId;
+                if (!someoneGotTruth && narratorId && playerMap[narratorId]) {
+                    playerMap[narratorId].score = (playerMap[narratorId].score || 0) + 2;
+                    log.push({ playerId: narratorId, reason: 'Narrador (ninguém acertou!)', pts: 2 });
+                }
+            }
+
+            state.roundPointsLog = log;
+            sfxWin();
+
+            if (state.online.enabled && (state.online.role === 'HOST' || isMyTurnAsNarrator())) {
+                const isFinal = state.currentRound >= state.totalRounds;
+                fbModules.updateDoc(getRoomRef(state.online.roomCode), {
+                    players: state.players,
+                    roundPointsLog: log,
+                    phase: isFinal ? 'FINAL_RESULTS' : 'ROUND_RESULTS',
+                    updatedAt: Date.now()
+                });
+            } else {
+                state.screen = state.currentRound >= state.totalRounds ? 'FINAL_RESULTS' : 'ROUND_RESULTS';
+                render();
+            }
+        }
+
+        function nextRoundAction() {
+            if (state.online.enabled && state.online.role === 'HOST') {
+                hostStartOnlineRound();
+            } else {
+                state.currentRound++;
+                startLocalRound();
+            }
+        }
+
+        // ==========================================
+        // MODO MULTIPLAYER ONLINE (FIREBASE / FIRESTORE)
+        // ==========================================
+        let fbApp = null, fbDb = null, fbAuth = null, fbModules = null, fbUser = null;
+
+        async function initOnlineBackend() {
+            if (fbDb && fbUser) return true;
+            try {
+                if (!fbModules) {
+                    const [appMod, authMod, fsMod] = await Promise.all([
+                        import('https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js'),
+                        import('https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js'),
+                        import('https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js')
+                    ]);
+                    fbModules = { ...appMod, ...authMod, ...fsMod };
+                }
+                const firebaseConfig = typeof __firebase_config !== 'undefined'
+                    ? JSON.parse(__firebase_config)
+                    : {
+                        apiKey: "AIzaSyCEQfr_GA9MgB47vejchTBVCt4-Xm0LKto",
+                        authDomain: "blefe-show.firebaseapp.com",
+                        projectId: "blefe-show",
+                        storageBucket: "blefe-show.firebasestorage.app",
+                        messagingSenderId: "315415422354",
+                        appId: "1:315415422354:web:63cd36787ce2b40e6b4d4b",
+                        measurementId: "G-72XFSQCJJK"
+                    };
+                if (!fbApp) {
+                    fbApp = fbModules.initializeApp(firebaseConfig);
+                    fbDb = fbModules.getFirestore(fbApp);
+                    fbAuth = fbModules.getAuth(fbApp);
+                }
+                if (!fbAuth.currentUser) {
+                    if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                        await fbModules.signInWithCustomToken(fbAuth, __initial_auth_token);
+                    } else {
+                        await fbModules.signInAnonymously(fbAuth);
+                    }
+                }
+                fbUser = fbAuth.currentUser;
+                return !!fbUser;
+            } catch (err) {
+                state.online.error = 'Não foi possível conectar ao Firebase. Verifique se Authentication (Anônimo) e Firestore estão ativos.';
+                render();
+                return false;
+            }
+        }
+
+        function getOnlineAppId() {
+            return typeof __app_id !== 'undefined' ? __app_id : 'blefe-show';
+        }
+
+        function getRoomRef(code) {
+            return fbModules.doc(fbDb, 'artifacts', getOnlineAppId(), 'public', 'data', 'rooms', code);
+        }
+
+        function generateRoomCode() {
+            const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+            let code = '';
+            for (let i = 0; i < 4; i++) {
+                code += chars.charAt(Math.floor(Math.random() * chars.length));
+            }
+            return code;
+        }
+
+        function isMyTurnAsNarrator() {
+            const data = state.online.roomData;
+            if (!data) return false;
+            if (data.narratorMode === 'ROTATING') {
+                return data.currentNarratorId === state.online.myPlayerId;
+            }
+            return state.online.role === 'HOST';
+        }
+
+        function setOnlineNarratorMode(mode) {
+            state.online.narratorMode = mode;
+            sfxClick();
+            render();
+        }
+
+        async function createOnlineRoom() {
+            state.online.error = '';
+            state.online.statusText = 'Criando sala...';
+            render();
+            const ok = await initOnlineBackend();
+            if (!ok) { state.online.statusText = ''; render(); return; }
+
+            const code = generateRoomCode();
+            state.online.role = 'HOST';
+            state.online.roomCode = code;
+            state.online.enabled = true;
+            state.online.statusText = '';
+
+            try {
+                await fbModules.setDoc(getRoomRef(code), {
+                    code,
+                    hostId: fbUser.uid,
+                    phase: 'LOBBY',
+                    narratorMode: state.online.narratorMode || 'FIXED',
+                    currentNarratorId: fbUser.uid,
+                    totalRounds: state.totalRounds,
+                    currentRound: 1,
+                    currentQuestion: null,
+                    players: [],
+                    submissions: [],
+                    votingOptions: [],
+                    votes: {},
+                    roundPointsLog: [],
+                    updatedAt: Date.now()
+                });
+                subscribeToRoom(code);
+                state.screen = 'ONLINE_LOBBY';
+                sfxClick();
+                render();
+            } catch (e) {
+                state.online.error = 'Erro ao criar a sala no Firestore.';
+                render();
+            }
+        }
+
+        async function joinOnlineRoom() {
+            const code = (state.online.joinCodeInput || '').trim().toUpperCase();
+            const name = (state.online.myName || '').trim();
+            if (code.length < 4) { state.online.error = 'Digite o código de 4 letras.'; render(); return; }
+            if (!name) { state.online.error = 'Digite seu nome.'; render(); return; }
+
+            state.online.error = '';
+            state.online.statusText = 'Entrando na sala...';
+            render();
+            const ok = await initOnlineBackend();
+            if (!ok) { state.online.statusText = ''; render(); return; }
+
+            try {
+                const ref = getRoomRef(code);
+                const snap = await fbModules.getDoc(ref);
+                if (!snap.exists()) {
+                    state.online.error = `Sala "${code}" não encontrada.`;
+                    state.online.statusText = '';
+                    render();
+                    return;
+                }
+                const data = snap.data();
+                const playerId = fbUser.uid;
+                const players = Array.isArray(data.players) ? [...data.players] : [];
+                if (!players.some(p => p.id === playerId)) {
+                    players.push({ id: playerId, name, avatar: state.online.myAvatar || '😎', score: 0 });
+                    await fbModules.updateDoc(ref, { players, updatedAt: Date.now() });
+                }
+                state.online.role = 'PLAYER';
+                state.online.roomCode = code;
+                state.online.myPlayerId = playerId;
+                state.online.enabled = true;
+                state.online.statusText = '';
+                state.draftBluffText = '';
+                subscribeToRoom(code);
+                sfxClick();
+            } catch (e) {
+                state.online.error = 'Erro ao entrar na sala.';
+                state.online.statusText = '';
+                render();
+            }
+        }
+
+        function subscribeToRoom(code) {
+            if (state.online.unsubscribe) state.online.unsubscribe();
+            state.online.unsubscribe = fbModules.onSnapshot(getRoomRef(code), (snap) => {
+                if (!snap.exists()) return;
+                const data = snap.data();
+                state.online.roomData = data;
+                state.players = data.players || [];
+                state.currentRound = data.currentRound || 1;
+                state.totalRounds = data.totalRounds || 5;
+                state.currentQuestion = data.currentQuestion || null;
+                state.submissions = data.submissions || [];
+                state.votingOptions = data.votingOptions || [];
+                state.votes = data.votes || {};
+                state.roundPointsLog = data.roundPointsLog || [];
+
+                const iAmNarrator = data.narratorMode === 'ROTATING'
+                    ? data.currentNarratorId === state.online.myPlayerId
+                    : state.online.role === 'HOST';
+
+                if (data.phase === 'LOBBY') {
+                    state.screen = state.online.role === 'HOST' ? 'ONLINE_LOBBY' : 'ONLINE_PLAYER_WAIT';
+                } else if (data.phase === 'INPUT') {
+                    if (iAmNarrator) {
+                        state.screen = 'ONLINE_LOBBY';
+                    } else {
+                        const sent = (data.submissions || []).some(s => s.playerId === state.online.myPlayerId);
+                        state.screen = sent ? 'ONLINE_PLAYER_WAIT' : 'ONLINE_PLAYER_INPUT';
+                    }
+                } else if (data.phase === 'NARRATOR_PANEL') {
+                    state.screen = iAmNarrator ? 'NARRATOR_PANEL' : 'ONLINE_PLAYER_WAIT';
+                } else if (data.phase === 'ROUND_RESULTS') {
+                    state.screen = 'ROUND_RESULTS';
+                } else if (data.phase === 'FINAL_RESULTS') {
+                    state.screen = 'FINAL_RESULTS';
+                }
+                render();
+            });
+        }
+
+        function leaveOnlineRoom() {
+            if (state.online.unsubscribe) { state.online.unsubscribe(); state.online.unsubscribe = null; }
+            state.online.enabled = false;
+            state.online.role = null;
+            state.online.roomCode = '';
+            state.online.roomData = null;
+            state.online.error = '';
+            state.screen = 'SETUP';
+            render();
+        }
+
+        async function hostStartOnlineRound() {
+            if (!state.online.enabled || state.online.role !== 'HOST') return;
+            const players = state.online.roomData?.players || [];
+            if (players.length < 2) {
+                state.online.error = 'Precisa de pelo menos 2 jogadores na sala!';
+                render();
+                return;
+            }
+            state.online.error = '';
+            const q = pickNextQuestion();
+            const nextRound = state.online.roomData.phase === 'LOBBY' ? 1 : (state.online.roomData.currentRound || 1) + 1;
+            const isRotating = state.online.roomData.narratorMode === 'ROTATING';
+            const nextNarratorId = isRotating
+                ? players[(nextRound - 1) % players.length].id
+                : state.online.roomData.hostId;
+
+            await fbModules.updateDoc(getRoomRef(state.online.roomCode), {
+                phase: 'INPUT',
+                currentRound: nextRound,
+                currentNarratorId: nextNarratorId,
+                currentQuestion: q,
+                submissions: [],
+                votingOptions: [],
+                votes: {},
+                roundPointsLog: [],
+                updatedAt: Date.now()
+            });
+            sfxClick();
+        }
+
+        async function submitOnlineBluff() {
+            const el = document.getElementById('online-bluff-input');
+            const text = (el ? el.value : state.draftBluffText || '').trim();
+            if (!text) return;
+            const ref = getRoomRef(state.online.roomCode);
+            const snap = await fbModules.getDoc(ref);
+            if (!snap.exists()) return;
+            const data = snap.data();
+            const subs = Array.isArray(data.submissions) ? [...data.submissions] : [];
+            if (!subs.some(s => s.playerId === state.online.myPlayerId)) {
+                subs.push({ playerId: state.online.myPlayerId, text, isTruthValidated: false });
+                await fbModules.updateDoc(ref, { submissions: subs, updatedAt: Date.now() });
+            }
+            state.draftBluffText = '';
+            sfxClick();
+        }
+
+        async function hostOpenNarratorPanel() {
+            prepareVotingOptions();
+            await fbModules.updateDoc(getRoomRef(state.online.roomCode), {
+                phase: 'NARRATOR_PANEL',
+                votingOptions: state.votingOptions,
+                votes: {},
+                updatedAt: Date.now()
+            });
+            sfxReveal();
+        }
+
+        function copyRoomCode() {
+            const el = document.createElement('textarea');
+            el.value = state.online.roomCode;
+            document.body.appendChild(el);
+            el.select();
+            document.execCommand('copy');
+            document.body.removeChild(el);
+            sfxClick();
+        }
+
+        // ==========================================
+        // RENDERIZAÇÃO DAS TELAS
+        // ==========================================
+        function updateHeaderPhase() {
+            const phaseEl = document.getElementById('header-phase');
+            if (!phaseEl) return;
+            const names = {
+                'SETUP': 'Configurar Partida',
+                'PASS_INPUT': `Rodada ${state.currentRound}/${state.totalRounds} • Preparando Blefe`,
+                'INPUT': `Rodada ${state.currentRound}/${state.totalRounds} • Criando Blefe`,
+                'PASS_VOTE': `Rodada ${state.currentRound}/${state.totalRounds} • Preparando Voto`,
+                'VOTE': `Rodada ${state.currentRound}/${state.totalRounds} • Votação`,
+                'NARRATOR_PANEL': `Rodada ${state.currentRound}/${state.totalRounds} • Painel do Narrador`,
+                'VALIDATE_TRUTH': 'Validação de Acertos',
+                'ROUND_RESULTS': `Resultado • Rodada ${state.currentRound}`,
+                'FINAL_RESULTS': 'Fim de Jogo!',
+                'ONLINE_LOBBY': `Sala ${state.online.roomCode} • Mestre`,
+                'ONLINE_PLAYER_INPUT': `Sala ${state.online.roomCode} • Seu Blefe`,
+                'ONLINE_PLAYER_WAIT': `Sala ${state.online.roomCode} • Aguardando`
+            };
+            phaseEl.textContent = names[state.screen] || 'Jogo de Blefes';
+        }
+
+        function render() {
+            updateHeaderPhase();
+            const container = document.getElementById('app');
+            if (!container) return;
+
+            // TELA INICIAL (SETUP)
+            if (state.screen === 'SETUP') {
+                const remaining = QUESTIONS_BANK.length - state.usedQuestionIndices.length;
+                container.innerHTML = `
+                    <div class="glass-card rounded-3xl p-5 sm:p-7 animate-pop space-y-5">
+                        <div class="text-center">
+                            <img src="logo.png" alt="Blefe Show" class="mx-auto w-56 sm:w-64 h-auto rounded-2xl mb-2 hidden"
+                                onload="this.classList.remove('hidden'); this.nextElementSibling.classList.add('hidden');"
+                                onerror="this.classList.add('hidden');">
+                            <div class="mb-2 select-none">
+                                <div class="logo-blefe text-5xl sm:text-6xl font-black tracking-tight leading-none">BLEFE</div>
+                                <div class="logo-show inline-block px-5 py-0.5 rounded-full text-sm sm:text-base font-black text-white tracking-[0.22em] -mt-1">SHOW</div>
+                            </div>
+                            <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-fuchsia-500/20 border border-cyan-400/35 text-cyan-200 text-xs font-bold mb-2">
+                                ⭐ ${remaining} perguntas inéditas
+                            </div>
+                            <h2 class="font-display text-xl sm:text-2xl font-extrabold text-white">Escolha como jogar</h2>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                            <button type="button" onclick="setGameMode('ONLINE')"
+                                class="p-3 rounded-2xl border text-left transition ${state.gameMode === 'ONLINE'
+                                    ? 'bg-emerald-600/20 border-emerald-500 text-white'
+                                    : 'bg-slate-800/60 border-slate-700 text-slate-400 hover:bg-slate-800'}">
+                                <span class="font-bold text-sm block">🌐 Cada um no celular</span>
+                                <span class="text-[11px] opacity-80 block mt-0.5">Todos digitam ao mesmo tempo com código de sala.</span>
+                            </button>
+                            <button type="button" onclick="setGameMode('NARRATOR')"
+                                class="p-3 rounded-2xl border text-left transition ${state.gameMode === 'NARRATOR'
+                                    ? 'bg-indigo-600/20 border-indigo-500 text-white'
+                                    : 'bg-slate-800/60 border-slate-700 text-slate-400 hover:bg-slate-800'}">
+                                <span class="font-bold text-sm block">🎙️ Narrador (Local)</span>
+                                <span class="text-[11px] opacity-80 block mt-0.5">Um lê as opções e registra todos os votos rápido.</span>
+                            </button>
+                            <button type="button" onclick="setGameMode('CLASSIC')"
+                                class="p-3 rounded-2xl border text-left transition ${state.gameMode === 'CLASSIC'
+                                    ? 'bg-indigo-600/20 border-indigo-500 text-white'
+                                    : 'bg-slate-800/60 border-slate-700 text-slate-400 hover:bg-slate-800'}">
+                                <span class="font-bold text-sm block">📱 Passa o Aparelho</span>
+                                <span class="text-[11px] opacity-80 block mt-0.5">Cada um vota em segredo no mesmo celular.</span>
+                            </button>
+                        </div>
+
+                        ${state.gameMode === 'ONLINE' ? `
+                            <div class="p-4 rounded-2xl bg-emerald-950/30 border border-emerald-500/40 space-y-4">
+                                ${state.online.error ? `<div class="p-2.5 rounded-xl bg-rose-500/20 border border-rose-500/50 text-rose-200 text-xs font-semibold">${escapeHTML(state.online.error)}</div>` : ''}
+                                ${state.online.statusText ? `<div class="p-2.5 rounded-xl bg-indigo-500/20 text-indigo-200 text-xs font-semibold">${escapeHTML(state.online.statusText)}</div>` : ''}
+
+                                <div>
+                                    <h3 class="text-sm font-bold text-white mb-1">🎙️ Sou o Mestre da Rodada</h3>
+                                    <p class="text-xs text-slate-300 mb-2">Escolha como será o narrador na partida online:</p>
+                                    <div class="grid grid-cols-2 gap-2 mb-2.5">
+                                        <button type="button" onclick="setOnlineNarratorMode('FIXED')"
+                                            class="py-2 px-2 rounded-xl border text-xs font-bold transition ${state.online.narratorMode === 'FIXED' ? 'bg-emerald-600/30 border-emerald-400 text-white' : 'bg-slate-900 border-slate-700 text-slate-400'}">
+                                            🎙️ Narrador Fixo
+                                        </button>
+                                        <button type="button" onclick="setOnlineNarratorMode('ROTATING')"
+                                            class="py-2 px-2 rounded-xl border text-xs font-bold transition ${state.online.narratorMode === 'ROTATING' ? 'bg-emerald-600/30 border-emerald-400 text-white' : 'bg-slate-900 border-slate-700 text-slate-400'}">
+                                            🔄 1 por Rodada
+                                        </button>
+                                    </div>
+                                    <button type="button" onclick="createOnlineRoom()" class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 font-bold text-white text-sm transition">
+                                        Criar Nova Sala Online 🚀
+                                    </button>
+                                </div>
+
+                                <div class="border-t border-slate-700/70 pt-3">
+                                    <h3 class="text-sm font-bold text-white mb-2">📱 Sou Jogador</h3>
+                                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-2">
+                                        <input type="text" placeholder="Seu nome" value="${escapeHTML(state.online.myName)}"
+                                            oninput="state.online.myName = this.value"
+                                            class="px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-sm focus:border-emerald-500 focus:outline-none">
+                                        <input type="text" maxlength="4" placeholder="Código (ex: BLF4)" value="${escapeHTML(state.online.joinCodeInput)}"
+                                            oninput="state.online.joinCodeInput = this.value.toUpperCase()"
+                                            class="px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-sm uppercase tracking-widest font-bold focus:border-emerald-500 focus:outline-none">
+                                    </div>
+                                    <button type="button" onclick="joinOnlineRoom()" class="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 font-bold text-white text-sm transition">
+                                        Entrar na Sala
+                                    </button>
+                                </div>
+                            </div>
+                        ` : `
+                            <!-- Cadastro de Jogadores Local -->
+                            <div class="space-y-3">
+                                <div class="flex gap-2">
+                                    <input id="new-player-name" type="text" placeholder="Nome do jogador..."
+                                        value="${escapeHTML(state.draftPlayerName)}"
+                                        oninput="state.draftPlayerName = this.value"
+                                        onkeydown="if(event.key==='Enter') addPlayer()"
+                                        class="flex-1 px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-sm focus:border-indigo-500 focus:outline-none">
+                                    <button type="button" onclick="addPlayer()" class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 font-bold text-white text-sm">
+                                        + Add
+                                    </button>
+                                </div>
+
+                                <div class="space-y-2 max-h-48 overflow-y-auto custom-scrollbar pr-1">
+                                    ${state.players.length === 0 ? `
+                                        <p class="text-center text-xs text-slate-400 py-5 bg-slate-900/40 rounded-2xl border border-slate-800">
+                                            Cadastre pelo menos 2 jogadores para começar!
+                                        </p>
+                                    ` : state.players.map(p => `
+                                        <div class="flex items-center justify-between p-2.5 rounded-xl bg-slate-800/70 border border-slate-700/60">
+                                            <div class="flex items-center gap-2.5">
+                                                <span class="text-2xl">${p.avatar}</span>
+                                                <span class="font-bold text-sm text-white">${escapeHTML(p.name)}</span>
+                                            </div>
+                                            <button type="button" onclick="removePlayer('${p.id}')" class="px-2.5 py-1 rounded-lg bg-slate-700/70 hover:bg-rose-600 text-xs text-slate-200">✕</button>
+                                        </div>
+                                    `).join('')}
+                                </div>
+
+                                <div class="flex items-center justify-between pt-2">
+                                    <span class="text-xs font-bold text-slate-400">Rodadas:</span>
+                                    <div class="flex gap-1.5">
+                                        ${[3, 5, 7, 10].map(n => `
+                                            <button type="button" onclick="setTotalRounds(${n})"
+                                                class="px-3 py-1.5 rounded-lg text-xs font-bold border ${state.totalRounds === n ? 'bg-indigo-600 border-indigo-500 text-white' : 'bg-slate-800 border-slate-700 text-slate-300'}">
+                                                ${n}
+                                            </button>
+                                        `).join('')}
+                                    </div>
+                                </div>
+
+                                <button type="button" onclick="startLocalGame()" ${state.players.length < 2 ? 'disabled' : ''}
+                                    class="w-full py-4 rounded-2xl btn-primary font-display font-bold text-lg text-white disabled:opacity-40 disabled:pointer-events-none">
+                                    Iniciar Partida 🚀
+                                </button>
+                            </div>
+                        `}
+
+                        <div class="text-center pt-1">
+                            <button type="button" onclick="resetQuestionHistory()" class="text-[11px] text-slate-400 hover:text-indigo-300 underline">
+                                Resetar histórico de perguntas (${state.usedQuestionIndices.length} usadas)
+                            </button>
+                        </div>
+                    </div>
+                `;
+                return;
+            }
+
+            // TELAS DO MODO ONLINE
+            if (state.screen === 'ONLINE_LOBBY') {
+                const room = state.online.roomData || { players: [], phase: 'LOBBY', submissions: [] };
+                const players = room.players || [];
+                const subs = room.submissions || [];
+                const isInput = room.phase === 'INPUT';
+                const allSent = players.length > 0 && subs.length >= players.length;
+
+                container.innerHTML = `
+                    <div class="glass-card rounded-3xl p-5 sm:p-7 animate-pop space-y-5">
+                        <div class="text-center">
+                            <span class="inline-block px-3 py-1 rounded-full bg-emerald-500/20 text-emerald-300 text-xs font-bold uppercase mb-2">🌐 Sala Online • Mestre</span>
+                            <div class="flex items-center justify-center gap-2 mb-1">
+                                <span class="font-display text-4xl font-extrabold tracking-widest text-white">${escapeHTML(state.online.roomCode)}</span>
+                                <button type="button" onclick="copyRoomCode()" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs text-slate-200 font-bold">Copiar</button>
+                            </div>
+                            <p class="text-xs text-slate-400">${isInput ? `Rodada ${room.currentRound} — aguardando blefes!` : 'Compartilhe o código para os jogadores entrarem.'}</p>
+                        </div>
+                        ${state.online.error ? `<div class="p-2.5 rounded-xl bg-rose-500/20 border border-rose-500/50 text-rose-200 text-xs font-semibold">${escapeHTML(state.online.error)}</div>` : ''}
+                        ${isInput && room.currentQuestion ? `
+                            <div class="p-4 rounded-2xl bg-indigo-950/50 border border-indigo-500/40 text-center">
+                                <span class="text-[10px] uppercase font-bold text-indigo-300 block mb-1">Pergunta da Rodada</span>
+                                <p class="font-display text-lg font-bold text-white">${escapeHTML(room.currentQuestion.q)}</p>
+                            </div>
+                        ` : ''}
+                        <div class="space-y-2 max-h-56 overflow-y-auto custom-scrollbar pr-1">
+                            ${players.length === 0 ? `<p class="text-center text-xs text-slate-400 py-6 bg-slate-900/40 rounded-2xl">Aguardando jogadores...</p>` : players.map(p => {
+                                const sent = subs.some(s => s.playerId === p.id);
+                                return `<div class="flex items-center justify-between p-3 rounded-xl bg-slate-800/70 border border-slate-700/60">
+                                    <div class="flex items-center gap-2.5"><span class="text-2xl">${p.avatar}</span><span class="font-bold text-sm text-white">${escapeHTML(p.name)}</span></div>
+                                    <span class="text-xs font-bold px-2 py-1 rounded-lg ${isInput ? (sent ? 'bg-emerald-500/20 text-emerald-300' : 'bg-slate-700 text-slate-400') : 'text-emerald-400'}">${isInput ? (sent ? '✓ Enviou' : 'Pensando...') : 'Pronto'}</span>
+                                </div>`;
+                            }).join('')}
+                        </div>
+                        <div class="space-y-2">
+                            ${!isInput
+                                ? `<button onclick="hostStartOnlineRound()" class="w-full py-4 rounded-2xl btn-primary font-display font-bold text-lg text-white">Iniciar Rodada ${room.phase === 'LOBBY' ? 1 : (room.currentRound || 1) + 1} 🚀</button>`
+                                : `<button onclick="hostOpenNarratorPanel()" class="w-full py-4 rounded-2xl btn-primary font-display font-bold text-lg text-white">${allSent ? 'Abrir Painel do Mestre 🎙️' : 'Encerrar Envio e Abrir Painel 🎙️'}</button>`
+                            }
+                            <button onclick="leaveOnlineRoom()" class="w-full py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-300">Sair da Sala</button>
+                        </div>
+                    </div>
+                `;
+                return;
+            }
+
+            if (state.screen === 'ONLINE_PLAYER_INPUT') {
+                const q = (state.online.roomData || {}).currentQuestion || { q: '' };
+                container.innerHTML = `
+                    <div class="glass-card rounded-3xl p-5 sm:p-7 animate-pop space-y-4">
+                        <div class="text-center">
+                            <span class="inline-block px-3 py-1 rounded-full bg-indigo-500/20 text-indigo-300 text-xs font-bold uppercase mb-2">Sala ${escapeHTML(state.online.roomCode)}</span>
+                            <p class="font-display text-lg sm:text-xl font-bold text-white">${escapeHTML(q.q)}</p>
+                        </div>
+                        <textarea id="online-bluff-input" rows="4" placeholder="Escreva seu blefe (ou a resposta real)..."
+                            oninput="state.draftBluffText = this.value"
+                            class="w-full p-3.5 rounded-2xl bg-slate-900 border border-slate-700 text-white text-sm focus:border-indigo-500 focus:outline-none resize-none">${escapeHTML(state.draftBluffText)}</textarea>
+                        <button onclick="submitOnlineBluff()" class="w-full py-4 rounded-2xl btn-primary font-display font-bold text-lg text-white">Enviar Blefe Secreto 🤫</button>
+                    </div>
+                `;
+                return;
+            }
+
+            if (state.screen === 'ONLINE_PLAYER_WAIT') {
+                const room = state.online.roomData || {};
+                const msg = room.phase === 'LOBBY'
+                    ? 'Você entrou! Aguarde o Mestre iniciar a partida.'
+                    : room.phase === 'INPUT'
+                        ? 'Blefe enviado! Aguardando os outros jogadores...'
+                        : 'O Mestre está lendo as alternativas e registrando os votos!';
+                container.innerHTML = `
+                    <div class="glass-card rounded-3xl p-8 text-center animate-pop">
+                        <div class="text-5xl mb-4 animate-bounce">⏳</div>
+                        <h2 class="font-display text-2xl font-bold text-white mb-2">Aguardando o Mestre</h2>
+                        <p class="text-sm text-slate-300 mb-6">${msg}</p>
+                        <button onclick="leaveOnlineRoom()" class="px-5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-300">Sair da Sala</button>
+                    </div>
+                `;
+                return;
+            }
+
+            // TELAS LOCAIS (PASS_INPUT, INPUT, PASS_VOTE, VOTE)
+            if (state.screen === 'PASS_INPUT' || state.screen === 'PASS_VOTE') {
+                const p = state.players[state.turnIndex];
+                const isVote = state.screen === 'PASS_VOTE';
+                container.innerHTML = `
+                    <div class="glass-card rounded-3xl p-7 text-center animate-pop">
+                        <div class="text-6xl mb-3">${p.avatar}</div>
+                        <h2 class="font-display text-2xl font-extrabold text-white mb-1">Passe para ${escapeHTML(p.name)}</h2>
+                        <p class="text-sm text-slate-300 mb-6">${isVote ? 'Hora de votar sem deixar os outros verem!' : 'Escreva seu blefe em segredo!'}</p>
+                        <button onclick="state.screen='${isVote ? 'VOTE' : 'INPUT'}'; sfxClick(); render();" class="w-full py-4 rounded-2xl btn-primary font-display font-bold text-lg text-white">
+                            Sou ${escapeHTML(p.name)} 👀
+                        </button>
+                    </div>
+                `;
+                return;
+            }
+
+            if (state.screen === 'INPUT') {
+                const p = state.players[state.turnIndex];
+                container.innerHTML = `
+                    <div class="glass-card rounded-3xl p-5 sm:p-7 animate-pop space-y-4">
+                        <div class="flex items-center gap-2 text-xs font-bold text-indigo-300">
+                            <span>${p.avatar}</span> ${escapeHTML(p.name)} • Rodada ${state.currentRound}/${state.totalRounds}
+                        </div>
+                        <p class="font-display text-lg sm:text-xl font-bold text-white leading-snug">${escapeHTML(state.currentQuestion.q)}</p>
+                        <textarea id="bluff-input" rows="4" placeholder="Invente um blefe convincente..."
+                            oninput="state.draftBluffText = this.value"
+                            class="w-full p-3.5 rounded-2xl bg-slate-900 border border-slate-700 text-white text-sm focus:border-indigo-500 focus:outline-none resize-none">${escapeHTML(state.draftBluffText)}</textarea>
+                        <button onclick="submitLocalBluff()" class="w-full py-4 rounded-2xl btn-primary font-display font-bold text-lg text-white">
+                            Salvar Blefe Secreto 🤫
+                        </button>
+                    </div>
+                `;
+                return;
+            }
+
+            if (state.screen === 'VOTE') {
+                const voter = state.players[state.turnIndex];
+                container.innerHTML = `
+                    <div class="glass-card rounded-3xl p-5 sm:p-7 animate-pop space-y-4">
+                        <div class="text-xs font-bold text-indigo-300">${voter.avatar} ${escapeHTML(voter.name)}, qual é a verdadeira?</div>
+                        <p class="font-display text-base sm:text-lg font-bold text-white">${escapeHTML(state.currentQuestion.q)}</p>
+                        <div class="space-y-2">
+                            ${state.votingOptions.map(opt => {
+                                const isOwn = !opt.isOfficial && (opt.authorIds || []).includes(voter.id);
+                                return `<button type="button" onclick="castClassicVote('${opt.id}')" ${isOwn ? 'disabled' : ''}
+                                    class="w-full p-3.5 rounded-2xl border text-left text-sm transition ${isOwn
+                                        ? 'bg-slate-900/40 border-slate-800 text-slate-500 cursor-not-allowed'
+                                        : 'bg-slate-800/80 border-slate-700 hover:border-indigo-500 text-white'}">
+                                    ${escapeHTML(opt.text)} ${isOwn ? '<span class="text-[11px] font-bold block mt-1">(Seu blefe)</span>' : ''}
+                                </button>`;
+                            }).join('')}
+                        </div>
+                    </div>
+                `;
+                return;
+            }
+
+            // PAINEL DO NARRADOR (Local e Online)
+            if (state.screen === 'NARRATOR_PANEL') {
+                container.innerHTML = `
+                    <div class="glass-card rounded-3xl p-5 sm:p-7 animate-pop space-y-5">
+                        <div>
+                            <span class="text-[11px] uppercase font-bold text-emerald-400">🎙️ Painel do Narrador • Resposta Oficial</span>
+                            <p class="font-display text-lg font-bold text-white mt-1">${escapeHTML(state.currentQuestion.q)}</p>
+                            <div class="mt-2 p-3 rounded-xl bg-emerald-950/50 border border-emerald-500/40 text-sm text-emerald-200 font-semibold">
+                                ${escapeHTML(state.currentQuestion.a)}
+                            </div>
+                        </div>
+
+                        <div>
+                            <h3 class="text-xs font-bold uppercase text-slate-300 mb-2">1. Alguém acertou na escrita? (+2 pts)</h3>
+                            <div class="space-y-2">
+                                ${state.submissions.map(s => {
+                                    const p = state.players.find(pl => pl.id === s.playerId);
+                                    return `<button type="button" onclick="toggleTruthValidation('${s.playerId}')"
+                                        class="w-full p-3 rounded-xl border text-left flex items-center justify-between gap-2 transition ${s.isTruthValidated
+                                            ? 'bg-emerald-600/20 border-emerald-500 text-white'
+                                            : 'bg-slate-800/70 border-slate-700 text-slate-300'}">
+                                        <div>
+                                            <span class="text-xs font-bold block">${p ? p.avatar + ' ' + escapeHTML(p.name) : 'Jogador'}</span>
+                                            <span class="text-xs opacity-90">${escapeHTML(s.text)}</span>
+                                        </div>
+                                        <span class="text-xs font-bold shrink-0">${s.isTruthValidated ? '✅ Valeu' : 'Marcar'}</span>
+                                    </button>`;
+                                }).join('')}
+                            </div>
+                        </div>
+
+                        <div>
+                            <h3 class="text-xs font-bold uppercase text-slate-300 mb-2">2. Registre os votos de cada jogador</h3>
+                            <div class="space-y-2">
+                                ${state.players.map(p => `
+                                    <div class="p-2.5 rounded-xl bg-slate-800/70 border border-slate-700/60 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                                        <span class="font-bold text-sm text-white">${p.avatar} ${escapeHTML(p.name)}</span>
+                                        <select onchange="setNarratorVote('${p.id}', this.value)"
+                                            class="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-2 text-xs text-white max-w-full sm:max-w-[65%]">
+                                            <option value="">-- Escolha o voto --</option>
+                                            ${state.votingOptions.map((opt, idx) => {
+                                                const isOwn = !opt.isOfficial && (opt.authorIds || []).includes(p.id);
+                                                if (isOwn) return '';
+                                                const label = (idx + 1) + ') ' + opt.text.slice(0, 45) + (opt.text.length > 45 ? '...' : '');
+                                                return `<option value="${opt.id}" ${state.votes[p.id] === opt.id ? 'selected' : ''}>${escapeHTML(label)}</option>`;
+                                            }).join('')}
+                                        </select>
+                                    </div>
+                                `).join('')}
+                            </div>
+                        </div>
+
+                        <button onclick="finalizeRound()" class="w-full py-4 rounded-2xl btn-primary font-display font-bold text-lg text-white">
+                            Finalizar e Calcular Pontos 🏆
+                        </button>
+                    </div>
+                `;
+                return;
+            }
+
+            // VALIDAÇÃO CLÁSSICA
+            if (state.screen === 'VALIDATE_TRUTH') {
+                container.innerHTML = `
+                    <div class="glass-card rounded-3xl p-5 sm:p-7 animate-pop space-y-4">
+                        <h2 class="font-display text-xl font-extrabold text-white">Resposta Oficial</h2>
+                        <div class="p-3.5 rounded-2xl bg-emerald-950/50 border border-emerald-500/40 text-sm text-emerald-200 font-semibold">
+                            ${escapeHTML(state.currentQuestion.a)}
+                        </div>
+                        <p class="text-xs text-slate-300">Marque quem acertou na escrita (mesmo com outras palavras) para ganhar +2 pts:</p>
+                        <div class="space-y-2">
+                            ${state.submissions.map(s => {
+                                const p = state.players.find(pl => pl.id === s.playerId);
+                                return `<button type="button" onclick="toggleTruthValidation('${s.playerId}')"
+                                    class="w-full p-3 rounded-xl border text-left flex items-center justify-between gap-2 ${s.isTruthValidated ? 'bg-emerald-600/20 border-emerald-500 text-white' : 'bg-slate-800/70 border-slate-700 text-slate-300'}">
+                                    <div>
+                                        <span class="text-xs font-bold block">${p ? p.avatar + ' ' + escapeHTML(p.name) : ''}</span>
+                                        <span class="text-xs">${escapeHTML(s.text)}</span>
+                                    </div>
+                                    <span class="text-xs font-bold">${s.isTruthValidated ? '✅ Acertou' : 'Marcar'}</span>
+                                </button>`;
+                            }).join('')}
+                        </div>
+                        <button onclick="finalizeRound()" class="w-full py-4 rounded-2xl btn-primary font-display font-bold text-lg text-white">Ver Pontuação da Rodada 🏆</button>
+                    </div>
+                `;
+                return;
+            }
+
+            // RESULTADO DA RODADA / FINAL
+            if (state.screen === 'ROUND_RESULTS' || state.screen === 'FINAL_RESULTS') {
+                const isFinal = state.screen === 'FINAL_RESULTS';
+                const sorted = [...state.players].sort((a, b) => (b.score || 0) - (a.score || 0));
+                const isPlayerOnline = state.online.enabled && state.online.role === 'PLAYER';
+                container.innerHTML = `
+                    <div class="glass-card rounded-3xl p-5 sm:p-7 animate-pop space-y-5">
+                        <div class="text-center">
+                            <div class="text-4xl mb-2">${isFinal ? '👑' : '🎉'}</div>
+                            <h2 class="font-display text-2xl sm:text-3xl font-extrabold text-white">${isFinal ? 'Placar Final!' : `Fim da Rodada ${state.currentRound}`}</h2>
+                        </div>
+                        <div class="p-3.5 rounded-2xl bg-emerald-950/40 border border-emerald-500/40 text-xs sm:text-sm text-emerald-200">
+                            <strong class="block text-emerald-400 mb-0.5">Resposta Oficial:</strong>
+                            ${escapeHTML(state.currentQuestion ? state.currentQuestion.a : '')}
+                        </div>
+                        <div class="space-y-2">
+                            ${sorted.map((p, idx) => `
+                                <div class="flex items-center justify-between p-3 rounded-xl ${idx === 0 ? 'bg-amber-500/15 border border-amber-500/40' : 'bg-slate-800/70 border border-slate-700/60'}">
+                                    <div class="flex items-center gap-2.5">
+                                        <span class="font-extrabold text-sm ${idx === 0 ? 'text-amber-400' : 'text-slate-400'} w-5">#${idx + 1}</span>
+                                        <span class="text-2xl">${p.avatar}</span>
+                                        <span class="font-bold text-sm text-white">${escapeHTML(p.name)}</span>
+                                    </div>
+                                    <span class="font-display font-extrabold text-indigo-300 text-lg">${p.score || 0} pts</span>
+                                </div>
+                            `).join('')}
+                        </div>
+                        ${isPlayerOnline
+                            ? `<p class="text-center text-xs text-slate-400">Aguarde o Mestre iniciar a próxima rodada...</p>`
+                            : isFinal
+                                ? `<button onclick="state.online.enabled ? leaveOnlineRoom() : (state.screen='SETUP', render())" class="w-full py-4 rounded-2xl btn-primary font-display font-bold text-lg text-white">Voltar ao Início 🔄</button>`
+                                : `<button onclick="nextRoundAction()" class="w-full py-4 rounded-2xl btn-primary font-display font-bold text-lg text-white">Próxima Rodada 🚀</button>`
+                        }
+                    </div>
+                `;
+                return;
+            }
+        }
+
+        // Inicialização segura
+        function boot() {
+            loadPlayers();
+            loadUsedQuestions();
+            render();
+        }
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', boot);
+        } else {
+            boot();
+        }
+    </script>
+</body>
+</html>
