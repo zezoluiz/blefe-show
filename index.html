@@ -4,6 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="blefe-version" content="2026-12-26.2">
     <title>Blefe Show - Jogo de Perguntas</title>
     <link rel="icon" type="image/svg+xml" href="avatars/personagem-01.svg">
     <script src="https://cdn.tailwindcss.com"></script>
@@ -252,6 +253,11 @@
 
     <!-- Área principal -->
     <main class="flex-1 w-full max-w-lg mx-auto px-3 sm:px-4 py-1.5 sm:py-6 flex flex-col justify-center">
+        <div id="update-banner" class="hidden mb-2 p-3 rounded-2xl bg-amber-500/20 border border-amber-400/60 text-amber-100 text-sm font-bold text-center">
+            🔄 Saiu uma versão nova do Blefe Show!
+            <button type="button" onclick="location.reload()" class="ml-2 px-3 py-1.5 btn-primary text-sm">Atualizar agora</button>
+            <span class="block text-[11px] font-semibold opacity-80 mt-1">Você volta para a mesma sala depois de atualizar.</span>
+        </div>
         <div id="app" class="w-full"></div>
     </main>
 
@@ -598,6 +604,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
         const BLUFF_TIMER_OPTIONS = [0, 60, 90, 120];
         const MAX_NAME_LENGTH = 24;
         const MAX_BLUFF_LENGTH = 300;
+        const APP_VERSION = '2026-12-26.2';
 
         // ==========================================
         // ESTADO GLOBAL DO JOGO
@@ -1973,6 +1980,18 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
                 state.online.roomCode = createdCode;
                 state.online.myPlayerId = fbUser.uid;
                 state.online.enabled = true;
+                state.online.roomData = {
+                    code: createdCode, hostId: fbUser.uid, phase: 'LOBBY', closed: false,
+                    narratorMode: state.online.narratorMode || 'FIXED',
+                    currentNarratorId: fbUser.uid,
+                    totalRounds: validOnlineRounds(state.totalRounds),
+                    bluffTimerSeconds: validBluffTimer(state.online.bluffTimerSeconds),
+                    bluffDeadlineAt: null, currentRound: 1, currentQuestion: null,
+                    players: [{ id: fbUser.uid, name: hostName, avatar: hostAvatar, score: 0 }],
+                    submissions: [], votingOptions: [], votes: {}, roundPointsLog: []
+                };
+                state.players = state.online.roomData.players;
+                lastRoomSignature = '';
                 saveOnlineRoom(createdCode, hostName, hostAvatar);
                 subscribeToRoom(createdCode);
                 state.screen = 'ONLINE_LOBBY';
@@ -2050,6 +2069,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
                 state.online.myPlayerId = playerId;
                 state.online.enabled = true;
                 state.draftBluffText = '';
+                lastRoomSignature = '';
                 saveOnlineRoom(code, name, state.online.myAvatar);
                 subscribeToRoom(code);
                 sfxClick();
@@ -2090,12 +2110,18 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
             if (c === 'offline') return '<span class="badge-show bg-rose-500/25 text-rose-200 border border-rose-400/50">🔴 Sem conexão — tentando voltar...</span>';
             return '<span class="badge-show bg-amber-500/25 text-amber-200 border border-amber-400/50">🟡 Reconectando...</span>';
         }
-        function applyRoomSnapshot(data) {
+        function applyRoomSnapshot(data, fromServer) {
             if (!data) return;
             const signature = JSON.stringify(data);
-            state.online.lastSnapshotAt = Date.now();
-            state.online.connection = navigator.onLine === false ? 'offline' : 'online';
-            if (signature === lastRoomSignature && state.online.roomData) return;
+            // Só dado confirmado pelo servidor marca "ao vivo". Snapshot de
+            // cache local pode estar velho (canal travado) e não prova nada.
+            if (fromServer) {
+                state.online.lastSnapshotAt = Date.now();
+                state.online.connection = navigator.onLine === false ? 'offline' : 'online';
+            } else if (state.online.connection === 'online' && Date.now() - (state.online.lastSnapshotAt || 0) > 12000) {
+                state.online.connection = 'reconnecting';
+            }
+            if (signature === lastRoomSignature && state.online.roomData) { render(); return; }
             lastRoomSignature = signature;
             if (data.closed || data.phase === 'ENDED') {
                 clearSavedOnlineRoom();
@@ -2149,19 +2175,45 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
             }
             render();
         }
+        let roomRefreshInFlight = false;
+        let lastChannelResetAt = 0;
+        async function resetFirestoreChannel() {
+            // Canal do Firestore travado (celular trocou de app/rede): força
+            // desligar e religar a rede do SDK e reassina o listener.
+            const now = Date.now();
+            if (now - lastChannelResetAt < 15000 || !fbDb || !fbModules) return;
+            lastChannelResetAt = now;
+            try {
+                await fbModules.disableNetwork(fbDb);
+                await fbModules.enableNetwork(fbDb);
+            } catch (_) {}
+            if (state.online.enabled && state.online.roomCode) subscribeToRoom(state.online.roomCode);
+        }
         async function refreshRoomNow() {
             if (!state.online.enabled || !state.online.roomCode || !fbDb || !fbModules) return;
+            if (roomRefreshInFlight) return;
+            roomRefreshInFlight = true;
             try {
-                const snap = await fbModules.getDoc(getRoomRef(state.online.roomCode));
+                // getDocFromServer: nunca aceita o cache local. Era aqui que
+                // a tela congelava: com o canal travado, o getDoc comum
+                // devolvia a sala velha do cache e parecia "ao vivo".
+                const fetchFn = fbModules.getDocFromServer || fbModules.getDoc;
+                const snap = await Promise.race([
+                    fetchFn(getRoomRef(state.online.roomCode)),
+                    new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 6000))
+                ]);
                 if (!snap.exists()) {
                     clearSavedOnlineRoom();
                     resetOnlineLocal('Esta sala não existe mais.');
                     return;
                 }
-                applyRoomSnapshot(snap.data());
+                applyRoomSnapshot(snap.data(), true);
             } catch (_) {
                 state.online.connection = navigator.onLine === false ? 'offline' : 'reconnecting';
                 render();
+                resetFirestoreChannel();
+            } finally {
+                roomRefreshInFlight = false;
             }
         }
         function subscribeToRoom(code) {
@@ -2175,7 +2227,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
                     resetOnlineLocal('Esta sala não existe mais.');
                     return;
                 }
-                applyRoomSnapshot(snap.data());
+                applyRoomSnapshot(snap.data(), !(snap.metadata && snap.metadata.fromCache));
             }, () => {
                 if (gen !== roomListenerGen) return;
                 // Listener caiu: avisa na tela e reassina sozinho.
@@ -2189,20 +2241,47 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
                     }
                 }, 2000);
             });
-            // Polling de segurança: só busca se o listener estiver mudo
-            // há mais de 4s; aplica apenas se a sala tiver mudado.
+            // Polling de segurança INCONDICIONAL a cada 5s buscando no
+            // servidor (sem cache): mesmo que o listener trave em silêncio
+            // ou entregue só cache, a tela nunca fica mais de ~5s velha.
             if (roomPollTimer) clearInterval(roomPollTimer);
             roomPollTimer = setInterval(() => {
                 if (!state.online.enabled || state.online.roomCode !== code) return;
                 if (document.visibilityState === 'hidden') return;
-                if (Date.now() - (state.online.lastSnapshotAt || 0) > 4000) refreshRoomNow();
-            }, 4000);
+                refreshRoomNow();
+            }, 5000);
+            refreshRoomNow();
         }
         // Voltar para a aba/app ou recuperar a rede: busca a sala na hora,
         // sem precisar atualizar a página.
         document.addEventListener('visibilitychange', () => {
-            if (document.visibilityState === 'visible' && state.online.enabled) refreshRoomNow();
+            if (document.visibilityState === 'visible') {
+                if (state.online.enabled) refreshRoomNow();
+                checkForNewVersion();
+            }
         });
+        // Nova versão publicada? O GitHub Pages guarda a página em cache por
+        // até 10 min e o celular pode segurar uma versão velha aberta por
+        // horas. Ao voltar para a aba, confere a versão no servidor (sem
+        // cache) e avisa com botão de atualizar — a sala fica salva.
+        let lastVersionCheckAt = 0;
+        async function checkForNewVersion() {
+            if (!/^https?:$/.test(location.protocol)) return;
+            const now = Date.now();
+            if (now - lastVersionCheckAt < 60000) return;
+            lastVersionCheckAt = now;
+            try {
+                const res = await fetch(location.pathname + '?vcheck=' + now, { cache: 'no-store' });
+                if (!res.ok) return;
+                const html = await res.text();
+                const m = html.match(/name="blefe-version" content="([^"]+)"/);
+                if (m && m[1] !== APP_VERSION) {
+                    const banner = document.getElementById('update-banner');
+                    if (banner) banner.classList.remove('hidden');
+                }
+            } catch (_) {}
+        }
+        setTimeout(checkForNewVersion, 3000);
         window.addEventListener('focus', () => { if (state.online.enabled) refreshRoomNow(); });
         window.addEventListener('online', () => {
             if (state.online.enabled) { state.online.connection = 'reconnecting'; refreshRoomNow(); }
