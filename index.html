@@ -116,8 +116,8 @@
         /* Votação estilo Kahoot: participante só vê letra, cor e forma.
            O texto das alternativas fica só com o narrador, para erros de
            digitação/português não entregarem quem escreveu. */
-        .vote-letter-grid{ display:grid; grid-template-columns:1fr 1fr; gap:12px; }
-        .vote-letter-btn{ position:relative; min-height:118px; border-radius:24px; border:3.5px solid rgba(255,255,255,.8);
+        .vote-letter-grid{ display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:12px; }
+        .vote-letter-btn{ position:relative; min-width:0; width:100%; padding:8px 4px; min-height:118px; border-radius:24px; border:3.5px solid rgba(255,255,255,.8);
             color:#fff; font-family:'Baloo 2','Nunito',sans-serif; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px;
             transition:transform .08s ease, box-shadow .08s ease, filter .12s ease; text-shadow:0 2px 0 rgba(0,0,0,.25); }
         .vote-letter-btn:not(:disabled):active{ transform:translateY(6px); filter:brightness(1.08); }
@@ -126,10 +126,22 @@
         .vote-letter-big{ font-size:58px; font-weight:800; line-height:.95; }
         .vote-letter-own{ font-size:11px; font-weight:900; text-transform:uppercase; letter-spacing:.08em; }
         .vote-letter-btn[aria-pressed="true"]{ outline:4px solid #fff; outline-offset:2px; filter:brightness(1.12) saturate(1.15); }
+        /* Letra de quem acertou na escrita: sai do jogo, cinza, com
+           comemoração (avatar + nome) e sem aceitar voto. */
+        .vote-letter-btn.vote-letter-validated{ opacity:1; filter:grayscale(.85); border-color:#a7f3d0; }
+        .vote-letter-winner{ display:flex; align-items:center; gap:5px; max-width:100%; min-width:0; font-size:11px; font-weight:900;
+            text-transform:uppercase; letter-spacing:.05em; background:rgba(6,78,59,.75); border:2px solid #6ee7b7;
+            border-radius:999px; padding:2px 8px 2px 3px; }
+        .vote-letter-winner-text{ display:flex; flex-direction:column; min-width:0; line-height:1.1; }
+        .vote-letter-winner .vote-letter-winner-name{ white-space:normal; overflow-wrap:anywhere; min-width:0; text-transform:none; letter-spacing:0; }
+        .vote-letter-winner .avatar-img{ width:22px; height:22px; border-width:2px; }
+        .vote-letter-grid-many .vote-letter-winner{ font-size:8px; letter-spacing:0; padding:2px 5px 2px 2px; gap:3px; }
+        .vote-letter-grid-many .vote-letter-winner .avatar-img{ width:18px; height:18px; }
+        .read-option-validated{ opacity:.72; filter:grayscale(.6); }
         /* Com 9+ alternativas (ex.: 12 jogadores = A até L), grade de 3
            colunas compacta: tudo cabe com rolagem mínima e o botão
            continua bem maior que o alvo mínimo de toque de 44px. */
-        .vote-letter-grid-many{ grid-template-columns:repeat(3,1fr); gap:10px; }
+        .vote-letter-grid-many{ grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; }
         .vote-letter-grid-many .vote-letter-btn{ min-height:96px; border-radius:20px; }
         .vote-letter-grid-many .vote-letter-shape{ font-size:20px; }
         .vote-letter-grid-many .vote-letter-big{ font-size:42px; }
@@ -249,8 +261,9 @@
             <h2 class="font-display text-xl font-extrabold text-white mb-3">📖 Como Jogar</h2>
             <ul class="space-y-2.5 text-sm text-slate-300 mb-5">
                 <li>• <strong class="text-white">Escreva seu blefe:</strong> Uma palavra rara ou curiosidade aparece. Invente uma resposta convincente (ou escreva a verdadeira se souber!).</li>
-                <li>• <strong class="text-white">Validação:</strong> Quem acertou a resposta oficial ganha <span class="text-emerald-400 font-bold">+2 pts</span>.</li>
-                <li>• <strong class="text-white">Votação só pela letra:</strong> O narrador lê as alternativas embaralhadas (A, B, C...) e cada um vota só na letra, sem ver o texto escrito. Você ganha <span class="text-amber-400 font-bold">+1 pt</span> para cada amigo que cair no seu blefe!</li>
+                <li>• <strong class="text-white">Validação:</strong> Antes da votação, o narrador confere quem acertou o significado na escrita. Quem acertou ganha <span class="text-emerald-400 font-bold">+3 pts</span>, a letra dele sai do jogo (fica cinza com “✅ Acertou!”) e ele não vota naquela rodada.</li>
+                <li>• <strong class="text-white">Votação só pela letra:</strong> O narrador lê as alternativas embaralhadas (A, B, C...) e cada um vota só na letra, sem ver o texto escrito. Votar na resposta oficial vale <span class="text-emerald-400 font-bold">+2 pts</span>.</li>
+                <li>• <strong class="text-white">Blefe que engana:</strong> Você ganha <span class="text-amber-400 font-bold">+1 pt</span> para cada amigo que cair no seu blefe, até o teto de <span class="text-amber-400 font-bold">+5 pts</span> por rodada. No modo narrador rotativo, se ninguém acertar, o narrador ganha +2 pts.</li>
                 <li>• <strong class="text-white">Proibido autovoto:</strong> Ninguém pode votar na própria resposta.</li>
             </ul>
             <button type="button" onclick="closeRulesModal()" class="w-full py-3 btn-primary text-lg">Entendi!</button>
@@ -394,6 +407,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
             votingOptions: [],
             votes: {},
             roundPointsLog: [],
+            panelStage: 'VALIDATE', // painel do narrador local: 'VALIDATE' -> 'VOTE'
             draftPlayerName: '',
             draftBluffText: '',
             selectedAvatar: DEFAULT_AVATAR,
@@ -585,6 +599,23 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
         function optionStyle(idx) {
             return OPTION_STYLES[idx % OPTION_STYLES.length];
         }
+        // Quem acertou o significado na escrita (validado pelo narrador):
+        // a letra sai do jogo e a pessoa não vota na rodada.
+        function validatedPlayerIds(submissions) {
+            return new Set((submissions || []).filter(sub => sub.isTruthValidated).map(sub => sub.playerId));
+        }
+        function isValidatedPlayer(playerId, submissions) {
+            return validatedPlayerIds(submissions || state.submissions).has(playerId);
+        }
+        function validatedAuthorOf(opt, submissions) {
+            if (!opt || opt.isOfficial) return null;
+            const validated = validatedPlayerIds(submissions || state.submissions);
+            return (opt.authorIds || []).find(id => validated.has(id)) || null;
+        }
+        function eligibleVoters(players, narratorId, submissions) {
+            const validated = validatedPlayerIds(submissions || state.submissions);
+            return (players || []).filter(pl => pl.id !== narratorId && !validated.has(pl.id));
+        }
         // Botões de voto SEM nenhum texto da alternativa (nem title/tooltip):
         // só letra grande, forma e cor. O próprio blefe vem desabilitado.
         function letterVoteButtonsHTML(voterId, selectedOptionId, onClickFn, busyKey) {
@@ -593,13 +624,21 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
                     const letter = optionLetter(idx);
                     const st = optionStyle(idx);
                     const isOwn = !opt.isOfficial && (opt.authorIds || []).includes(voterId);
+                    const validatedAuthorId = validatedAuthorOf(opt);
+                    const winner = validatedAuthorId ? state.players.find(pl => pl.id === validatedAuthorId) : null;
                     const selected = selectedOptionId === opt.id;
-                    return `<button type="button" aria-label="Alternativa ${letter}${isOwn ? ' (seu blefe)' : ''}" aria-pressed="${selected}"
-                        onclick="${onClickFn}('${escapeJSArg(opt.id)}')" ${isOwn || (busyKey && isBusy(busyKey)) ? 'disabled' : ''}
-                        class="vote-letter-btn" style="background:${st.bg};box-shadow:0 7px 0 ${st.shadow},0 16px 28px -12px rgba(0,0,0,.65)">
-                        <span class="vote-letter-shape" aria-hidden="true">${st.shape}</span>
+                    const disabled = isOwn || !!validatedAuthorId || (busyKey && isBusy(busyKey));
+                    const style = validatedAuthorId
+                        ? 'background:linear-gradient(165deg,#6b7280,#374151);box-shadow:0 7px 0 #1f2937,0 16px 28px -12px rgba(0,0,0,.65)'
+                        : `background:${st.bg};box-shadow:0 7px 0 ${st.shadow},0 16px 28px -12px rgba(0,0,0,.65)`;
+                    return `<button type="button" aria-label="Alternativa ${letter}${validatedAuthorId ? ' (acertou na escrita, fora da votação)' : isOwn ? ' (seu blefe)' : ''}" aria-pressed="${selected}"
+                        onclick="${onClickFn}('${escapeJSArg(opt.id)}')" ${disabled ? 'disabled' : ''}
+                        class="vote-letter-btn ${validatedAuthorId ? 'vote-letter-validated' : ''}" style="${style}">
+                        <span class="vote-letter-shape" aria-hidden="true">${validatedAuthorId ? '✅' : st.shape}</span>
                         <span class="vote-letter-big">${letter}</span>
-                        ${isOwn ? '<span class="vote-letter-own">Seu blefe</span>' : ''}
+                        ${validatedAuthorId
+                            ? `<span class="vote-letter-winner">${winner ? avatarImg(winner.avatar, 'avatar-xs') : ''}<span class="vote-letter-winner-text"><span>Acertou!</span><span class="vote-letter-winner-name">${winner ? escapeHTML(winner.name) : ''}</span></span></span>`
+                            : isOwn ? '<span class="vote-letter-own">Seu blefe</span>' : ''}
                     </button>`;
                 }).join('')}
             </div>`;
@@ -607,15 +646,21 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
         // Lista completa para o narrador ler em voz alta: letra + texto, uma
         // por linha, fonte grande. Sem autor; a oficial só é marcada quando
         // markOfficial=true (painel do narrador, nunca na tela de quem vota).
-        function readAlternativesHTML(markOfficial) {
+        function readAlternativesHTML(markOfficial, showValidated) {
             return `<div class="space-y-2.5 stagger ${state.votingOptions.length > 8 ? 'read-many' : ''}">
                 ${state.votingOptions.map((opt, idx) => {
                     const st = optionStyle(idx);
-                    return `<div class="read-option">
-                        <span class="read-option-letter" style="background:${st.bg};box-shadow:0 4px 0 ${st.shadow}">${optionLetter(idx)}</span>
+                    const validatedAuthorId = showValidated ? validatedAuthorOf(opt) : null;
+                    const winner = validatedAuthorId ? state.players.find(pl => pl.id === validatedAuthorId) : null;
+                    const letterStyle = validatedAuthorId
+                        ? 'background:linear-gradient(165deg,#6b7280,#374151);box-shadow:0 4px 0 #1f2937'
+                        : `background:${st.bg};box-shadow:0 4px 0 ${st.shadow}`;
+                    return `<div class="read-option ${validatedAuthorId ? 'read-option-validated' : ''}">
+                        <span class="read-option-letter" style="${letterStyle}">${optionLetter(idx)}</span>
                         <span class="min-w-0">
                             <span class="read-option-text block">${escapeHTML(opt.text)}</span>
                             ${markOfficial && opt.isOfficial ? '<span class="inline-block mt-1.5 text-[11px] font-black uppercase tracking-wide text-emerald-700 bg-emerald-200 border-2 border-emerald-500 rounded-full px-2 py-0.5">✅ Oficial — só você vê</span>' : ''}
+                            ${validatedAuthorId ? `<span class="inline-flex items-center gap-1.5 mt-1.5 text-[11px] font-black uppercase tracking-wide text-emerald-800 bg-emerald-200 border-2 border-emerald-500 rounded-full pl-1 pr-2 py-0.5">${winner ? avatarImg(winner.avatar, 'avatar-xs') : ''}✅ Acertou! ${winner ? escapeHTML(winner.name) : ''} — fora da votação (+3)</span>` : ''}
                         </span>
                     </div>`;
                 }).join('')}
@@ -1059,6 +1104,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
             state.votingOptions = [];
             state.votes = {};
             state.roundPointsLog = [];
+            state.panelStage = 'VALIDATE';
             state.draftBluffText = '';
             state.screen = 'PASS_INPUT';
             sfxClick();
@@ -1079,6 +1125,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
             } else {
                 prepareVotingOptions();
                 if (state.gameMode === 'NARRATOR') {
+                    state.panelStage = 'VALIDATE';
                     state.screen = 'NARRATOR_PANEL';
                     sfxReveal();
                 } else {
@@ -1118,18 +1165,74 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
             state.votingOptions = buildVotingOptions(state.submissions, state.currentQuestion);
         }
 
+        // Passa o aparelho: depois da validação, vota só quem não acertou
+        // na escrita. Se todo mundo acertou, finaliza sem travar.
+        function startClassicVoting() {
+            const validated = validatedPlayerIds(state.submissions);
+            const first = state.players.findIndex(pl => !validated.has(pl.id));
+            sfxClick();
+            if (first === -1) {
+                finalizeRound();
+                return;
+            }
+            state.turnIndex = first;
+            state.screen = 'PASS_VOTE';
+            render();
+        }
+
         function castClassicVote(optionId) {
             const voter = state.players[state.turnIndex];
+            if (!voter || isValidatedPlayer(voter.id)) return;
+            const opt = state.votingOptions.find(o => o.id === optionId);
+            if (!opt || validatedAuthorOf(opt)) return;
             state.votes[voter.id] = optionId;
             sfxClick();
-            if (state.turnIndex + 1 < state.players.length) {
-                state.turnIndex++;
+            const validated = validatedPlayerIds(state.submissions);
+            let next = state.turnIndex + 1;
+            while (next < state.players.length && validated.has(state.players[next].id)) next++;
+            if (next < state.players.length) {
+                state.turnIndex = next;
                 state.screen = 'PASS_VOTE';
+                render();
             } else {
-                state.screen = 'VALIDATE_TRUTH';
-                sfxReveal();
+                finalizeRound();
             }
+        }
+
+        // Libera a votação depois da validação: online muda a fase da sala
+        // (VALIDATION -> NARRATOR_PANEL) em transação só do narrador;
+        // local só avança a etapa do painel. A partir daqui a validação
+        // trava e as letras cinzas de quem acertou já valem para todos.
+        async function releaseVoting() {
+            if (!state.online.enabled) {
+                state.panelStage = 'VOTE';
+                sfxReveal();
+                render();
+                return;
+            }
+            if (!isMyTurnAsNarrator()) return;
+            if (!beginBusy('releaseVote')) return;
+            state.online.error = '';
             render();
+            try {
+                const ref = getRoomRef(state.online.roomCode);
+                let released = false;
+                await fbModules.runTransaction(fbDb, async (tx) => {
+                    const snap = await tx.get(ref);
+                    if (!snap.exists()) throw new Error('Sala não encontrada.');
+                    const data = snap.data();
+                    if (data.phase !== 'VALIDATION') return;
+                    if (data.currentNarratorId !== state.online.myPlayerId) return;
+                    tx.update(ref, { phase: 'NARRATOR_PANEL', votes: {}, updatedAt: Date.now() });
+                    released = true;
+                });
+                if (released) sfxReveal();
+            } catch (e) {
+                state.online.error = 'Não foi possível liberar a votação. Verifique sua conexão e tente de novo.';
+            } finally {
+                endBusy('releaseVote');
+                render();
+            }
         }
 
         async function toggleTruthValidation(playerId) {
@@ -1141,7 +1244,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
                         const snap = await tx.get(ref);
                         if (!snap.exists()) throw new Error('Sala não encontrada.');
                         const data = snap.data();
-                        if (data.phase !== 'NARRATOR_PANEL') return;
+                        if (data.phase !== 'VALIDATION') return; // validação trava ao liberar a votação
                         const subs = (data.submissions || []).map(sub =>
                             sub.playerId === playerId ? { ...sub, isTruthValidated: !sub.isTruthValidated } : sub);
                         tx.update(ref, { submissions: subs, updatedAt: Date.now() });
@@ -1153,6 +1256,9 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
                 }
                 return;
             }
+            // Local: só valida na etapa de validação (painel ou passa o aparelho).
+            if (state.screen === 'NARRATOR_PANEL' && state.panelStage !== 'VALIDATE') return;
+            if (state.screen !== 'NARRATOR_PANEL' && state.screen !== 'VALIDATE_TRUTH') return;
             const sub = state.submissions.find(x => x.playerId === playerId);
             if (!sub) return;
             sub.isTruthValidated = !sub.isTruthValidated;
@@ -1171,12 +1277,14 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
                         const data = snap.data();
                         if (data.phase !== 'NARRATOR_PANEL') return;
                         if (voterId === data.currentNarratorId) return; // narrador não vota
+                        if (isValidatedPlayer(voterId, data.submissions)) return; // quem acertou não vota
                         const votes = { ...(data.votes || {}) };
                         if (!optionId) {
                             delete votes[voterId];
                         } else {
                             const opt = (data.votingOptions || []).find(o => o.id === optionId);
                             if (!opt) return;
+                            if (validatedAuthorOf(opt, data.submissions)) return; // letra fora do jogo
                             if (!opt.isOfficial && (opt.authorIds || []).includes(voterId)) return;
                             votes[voterId] = optionId;
                         }
@@ -1189,8 +1297,15 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
                 }
                 return;
             }
+            if (state.panelStage !== 'VOTE') return;
+            if (isValidatedPlayer(voterId)) return;
             if (!optionId) delete state.votes[voterId];
-            else state.votes[voterId] = optionId;
+            else {
+                const opt = state.votingOptions.find(o => o.id === optionId);
+                if (!opt || validatedAuthorOf(opt)) return;
+                if (!opt.isOfficial && (opt.authorIds || []).includes(voterId)) return;
+                state.votes[voterId] = optionId;
+            }
             sfxClick();
             render();
         }
@@ -1211,9 +1326,11 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
                     const data = snap.data();
                     if (data.phase !== 'NARRATOR_PANEL') return;
                     if (data.currentNarratorId === state.online.myPlayerId) return;
+                    if (isValidatedPlayer(state.online.myPlayerId, data.submissions)) return; // quem acertou não vota
                     if (!(data.players || []).some(pl => pl.id === state.online.myPlayerId)) return;
                     const opt = (data.votingOptions || []).find(o => o.id === optionId);
                     if (!opt) return;
+                    if (validatedAuthorOf(opt, data.submissions)) return; // letra fora do jogo
                     if (!opt.isOfficial && (opt.authorIds || []).includes(state.online.myPlayerId)) return;
                     const votes = { ...(data.votes || {}), [state.online.myPlayerId]: optionId };
                     tx.update(ref, { votes, updatedAt: Date.now() });
@@ -1237,17 +1354,21 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
             nextPlayers.forEach(pl => { playerMap[pl.id] = pl; });
             let someoneGotTruth = false;
 
+            const validated = validatedPlayerIds(submissions);
             (submissions || []).forEach(sub => {
                 if (sub.playerId === currentNarratorId) return;
                 if (sub.isTruthValidated && playerMap[sub.playerId]) {
                     someoneGotTruth = true;
-                    playerMap[sub.playerId].score += 2;
-                    log.push({ playerId: sub.playerId, reason: 'Acertou na escrita', pts: 2 });
+                    playerMap[sub.playerId].score += 3;
+                    log.push({ playerId: sub.playerId, reason: 'Acertou o significado na escrita', pts: 3 });
                 }
             });
 
+            // Blefe que engana: +1 por voto, teto de +5 por rodada.
+            const deception = {}; // authorId -> [nomes de quem caiu]
             Object.entries(votes || {}).forEach(([voterId, optId]) => {
                 if (voterId === currentNarratorId) return;
+                if (validated.has(voterId)) return; // quem acertou não vota
                 const opt = (votingOptions || []).find(o => o.id === optId);
                 if (!opt) return;
                 if (opt.isOfficial) {
@@ -1257,12 +1378,23 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
                         log.push({ playerId: voterId, reason: 'Votou na resposta oficial', pts: 2 });
                     }
                 } else {
+                    if (validatedAuthorOf(opt, submissions)) return; // letra fora do jogo não engana
                     (opt.authorIds || []).forEach(authorId => {
-                        if (authorId !== voterId && authorId !== currentNarratorId && playerMap[authorId]) {
-                            playerMap[authorId].score += 1;
-                            const voterName = playerMap[voterId] ? playerMap[voterId].name : 'Alguém';
-                            log.push({ playerId: authorId, reason: `Enganou ${voterName}`, pts: 1 });
+                        if (authorId !== voterId && authorId !== currentNarratorId && !validated.has(authorId) && playerMap[authorId]) {
+                            if (!deception[authorId]) deception[authorId] = [];
+                            deception[authorId].push(playerMap[voterId] ? playerMap[voterId].name : 'Alguém');
                         }
+                    });
+                }
+            });
+            Object.entries(deception).forEach(([authorId, voterNames]) => {
+                const pts = Math.min(5, voterNames.length);
+                playerMap[authorId].score += pts;
+                if (voterNames.length > 5) {
+                    log.push({ playerId: authorId, reason: `Enganou ${voterNames.length} pessoas (teto +5)`, pts });
+                } else {
+                    voterNames.forEach(voterName => {
+                        log.push({ playerId: authorId, reason: `Enganou ${voterName}`, pts: 1 });
                     });
                 }
             });
@@ -1286,7 +1418,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
                         const snap = await tx.get(ref);
                         if (!snap.exists()) throw new Error('Sala não encontrada.');
                         const data = snap.data();
-                        if (data.phase !== 'NARRATOR_PANEL') return; // já finalizada (clique duplo)
+                        if (data.phase !== 'NARRATOR_PANEL' && data.phase !== 'VALIDATION') return; // já finalizada (clique duplo)
                         const { players, log } = computeRoundScores(data);
                         const isFinal = (data.currentRound || 1) >= (data.totalRounds || 5);
                         tx.update(ref, {
@@ -1661,7 +1793,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
                 const iAmNarrator = data.currentNarratorId === state.online.myPlayerId;
                 const prevPhase = state.online.prevPhase;
                 if (prevPhase && prevPhase !== data.phase) {
-                    if (data.phase === 'NARRATOR_PANEL') sfxReveal();
+                    if (data.phase === 'VALIDATION' || data.phase === 'NARRATOR_PANEL') sfxReveal();
                     else if (data.phase === 'FINAL_RESULTS') sfxWin();
                     else if (data.phase === 'ROUND_RESULTS') {
                         const mine = (data.roundPointsLog || []).some(e => e.playerId === state.online.myPlayerId);
@@ -1679,9 +1811,13 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
                         const sent = (data.submissions || []).some(sub => sub.playerId === state.online.myPlayerId);
                         state.screen = sent ? 'ONLINE_PLAYER_WAIT' : 'ONLINE_PLAYER_INPUT';
                     }
+                } else if (data.phase === 'VALIDATION') {
+                    // Narrador lê e valida quem acertou; os demais aguardam
+                    // a liberação da votação.
+                    state.screen = iAmNarrator ? 'NARRATOR_PANEL' : 'ONLINE_PLAYER_WAIT';
                 } else if (data.phase === 'NARRATOR_PANEL') {
-                    // Narrador lê as alternativas; os demais votam só pela
-                    // letra no próprio celular, na mesma ordem da sala.
+                    // Votação liberada: participantes votam só pela letra
+                    // no próprio celular, na mesma ordem da sala.
                     state.screen = iAmNarrator ? 'NARRATOR_PANEL' : 'ONLINE_VOTE';
                 } else if (data.phase === 'ROUND_RESULTS') {
                     state.screen = 'ROUND_RESULTS';
@@ -1725,14 +1861,14 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
                         // Se o narrador saiu no meio da rodada, a narração passa
                         // para o host (ou novo host); o blefe dele é descartado
                         // para não vazar a resposta que ele agora conhece.
-                        if (data.currentNarratorId === myId && (data.phase === 'INPUT' || data.phase === 'NARRATOR_PANEL')) {
+                        if (data.currentNarratorId === myId && (data.phase === 'INPUT' || data.phase === 'VALIDATION' || data.phase === 'NARRATOR_PANEL')) {
                             updates.currentNarratorId = players.some(pl => pl.id === newHostId) ? newHostId : players[0].id;
                         }
                         if (data.phase === 'INPUT') {
                             updates.submissions = (data.submissions || []).filter(sub =>
                                 sub.playerId !== myId && sub.playerId !== updates.currentNarratorId);
                         }
-                        if (data.phase === 'NARRATOR_PANEL' && updates.currentNarratorId) {
+                        if ((data.phase === 'VALIDATION' || data.phase === 'NARRATOR_PANEL') && updates.currentNarratorId) {
                             updates.votingOptions = (data.votingOptions || []).filter(opt =>
                                 opt.isOfficial || !(opt.authorIds || []).includes(updates.currentNarratorId));
                         }
@@ -1883,7 +2019,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
                     if (data.phase !== 'INPUT') return;
                     if (data.currentNarratorId !== state.online.myPlayerId) return;
                     tx.update(ref, {
-                        phase: 'NARRATOR_PANEL',
+                        phase: 'VALIDATION',
                         bluffDeadlineAt: null,
                         votingOptions: buildVotingOptions(data.submissions || [], data.currentQuestion),
                         votes: {},
@@ -2345,7 +2481,9 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
                     ? 'Você entrou! Aguarde o Mestre iniciar a partida.'
                     : room.phase === 'INPUT'
                         ? 'Blefe enviado! Aguardando os outros jogadores...'
-                        : 'O narrador está lendo as alternativas — prepare-se para votar pela letra!';
+                        : room.phase === 'VALIDATION'
+                            ? 'O narrador está conferindo as respostas... Quem acertou o significado sai das letras e garante +3 pts! 🎉'
+                            : 'O narrador está lendo as alternativas — prepare-se para votar pela letra!';
                 container.innerHTML = `
                     <div class="glass-card rounded-3xl p-8 text-center animate-pop">
                         <div class="flex justify-center mb-4"><span class="floaty inline-block">${avatarImg(state.online.myAvatar, 'avatar-lg')}</span></div>
@@ -2367,8 +2505,28 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
                 const myId = state.online.myPlayerId;
                 const myVote = (state.votes || {})[myId] || '';
                 const myVoteIdx = state.votingOptions.findIndex(o => o.id === myVote);
-                const voters = state.players.filter(pl => pl.id !== room.currentNarratorId);
+                const voters = eligibleVoters(state.players, room.currentNarratorId, state.submissions);
                 const votedCount = voters.filter(pl => (state.votes || {})[pl.id]).length;
+                const iValidated = isValidatedPlayer(myId, state.submissions);
+                if (iValidated) {
+                    const me = state.players.find(pl => pl.id === myId);
+                    container.innerHTML = `
+                    <div class="glass-card relative overflow-hidden rounded-3xl p-5 sm:p-7 animate-pop space-y-4">
+                        ${confettiHTML(24)}
+                        <div class="text-center relative">
+                            <div class="flex justify-center mb-2"><span class="relative inline-block"><span class="wiggle absolute -top-5 left-1/2 -translate-x-1/2 text-3xl z-10">🎉</span><span class="winner-glow inline-block">${avatarImg(me ? me.avatar : state.online.myAvatar, 'avatar-lg')}</span></span></div>
+                            <span class="badge-show bg-gradient-to-b from-emerald-400 to-emerald-600 text-white mb-3">✅ Você acertou!</span>
+                            <h2 class="font-display text-2xl font-extrabold text-white">Você acertou o significado!</h2>
+                            <p class="text-sm text-purple-200 mt-1">Sua letra saiu do jogo e você já garantiu <strong class="text-emerald-300">+3 pts</strong> nesta rodada. Agora é só torcer — quem acertou não vota. 🍿</p>
+                        </div>
+                        ${state.currentQuestion ? `<div class="question-card p-4 flip-in relative"><p class="font-display text-base sm:text-lg font-bold text-center">${escapeHTML(state.currentQuestion.q)}</p></div>` : ''}
+                        <div class="relative">${letterVoteButtonsHTML(myId, '', 'castOnlineVote', 'castVote')}</div>
+                        <p class="text-center text-xs font-bold text-purple-300 relative">${votedCount} de ${voters.length} já votaram</p>
+                        <button onclick="leaveOnlineRoom()" ${busyAttrs('leaveRoom')} class="w-full py-2.5 btn-ghost text-sm relative">Sair da Sala</button>
+                    </div>
+                    `;
+                    return;
+                }
                 container.innerHTML = `
                     <div class="glass-card rounded-3xl p-5 sm:p-7 animate-pop space-y-4">
                         <div class="text-center">
@@ -2437,8 +2595,8 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
                         </div>
                         <div class="question-card p-4 flip-in"><p class="font-display text-base sm:text-lg font-bold text-center">${escapeHTML(state.currentQuestion.q)}</p></div>
                         ${readAlternativesHTML(false)}
-                        <button onclick="state.turnIndex = 0; state.screen = 'PASS_VOTE'; sfxClick(); render();" class="w-full py-4 btn-primary text-xl">
-                            Já lemos! Esconder e votar 🙈
+                        <button onclick="state.screen = 'VALIDATE_TRUTH'; sfxClick(); render();" class="w-full py-4 btn-primary text-xl">
+                            Já lemos! Conferir quem acertou ✅
                         </button>
                     </div>
                 `;
@@ -2459,10 +2617,16 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
             }
 
             // PAINEL DO NARRADOR (Local e Online)
+            // Etapa 1 (VALIDATE): ler + marcar quem acertou na escrita.
+            // Etapa 2 (VOTE): votação por letra, com a letra de quem
+            // acertou cinza e fora do jogo; validação travada.
             if (state.screen === 'NARRATOR_PANEL') {
-                const voters = state.online.enabled
-                    ? state.players.filter(pl => pl.id !== (state.online.roomData || {}).currentNarratorId)
-                    : state.players;
+                const room = state.online.roomData || {};
+                const narratorId = state.online.enabled ? room.currentNarratorId : null;
+                const validating = state.online.enabled ? room.phase === 'VALIDATION' : state.panelStage === 'VALIDATE';
+                const voters = eligibleVoters(state.players, narratorId, state.submissions);
+                const validatedIds = validatedPlayerIds(state.submissions);
+                const validatedPlayers = state.players.filter(pl => validatedIds.has(pl.id));
                 const votedCount = voters.filter(pl => (state.votes || {})[pl.id]).length;
                 container.innerHTML = `
                     <div class="glass-card rounded-3xl p-5 sm:p-7 animate-pop space-y-5">
@@ -2470,16 +2634,19 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
                         <div>
                             <span class="badge-show bg-gradient-to-b from-emerald-400 to-emerald-600 text-white mb-2">🎙️ Painel do Narrador</span>
                             <p class="font-display text-xl font-bold text-white mt-1">${escapeHTML(state.currentQuestion.q)}</p>
-                            <p class="text-sm text-purple-200 mt-1">Leia a pergunta e cada alternativa em voz alta, letra por letra. Os participantes só veem as letras no celular deles — o texto fica só aqui com você.</p>
+                            <p class="text-sm text-purple-200 mt-1">${validating
+                                ? 'Leia a pergunta e cada alternativa em voz alta, letra por letra. Depois marque quem acertou o significado: a letra dessa pessoa sai do jogo e ela garante +3 pts.'
+                                : 'Votação liberada! Os participantes votam só pela letra. A letra cinza de quem acertou ficou fora do jogo.'}</p>
                         </div>
 
                         <div>
                             <h3 class="text-xs font-bold uppercase text-slate-300 mb-2">1. Leia as alternativas em voz alta</h3>
-                            ${readAlternativesHTML(true)}
+                            ${readAlternativesHTML(true, !validating)}
                         </div>
 
+                        ${validating ? `
                         <div>
-                            <h3 class="text-xs font-bold uppercase text-slate-300 mb-2">2. Alguém acertou na escrita? (+2 pts)</h3>
+                            <h3 class="text-xs font-bold uppercase text-slate-300 mb-2">2. Alguém acertou o significado? (+3 pts e sai das letras)</h3>
                             <div class="space-y-2.5 stagger">
                                 ${state.submissions.map(sub => {
                                     const pl = state.players.find(x => x.id === sub.playerId);
@@ -2490,14 +2657,26 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
                                             <span class="min-w-0"><span class="text-xs font-black block">${pl ? escapeHTML(pl.name) : 'Jogador'}</span>
                                             <span class="text-sm">${escapeHTML(sub.text)}</span></span>
                                         </div>
-                                        <span class="text-xs font-bold shrink-0">${sub.isTruthValidated ? '✅ Valeu' : 'Marcar'}</span>
+                                        <span class="text-xs font-bold shrink-0">${sub.isTruthValidated ? '✅ Acertou +3' : 'Marcar'}</span>
                                     </button>`;
                                 }).join('')}
                             </div>
+                            <p class="text-xs text-purple-300 mt-2">Pode desmarcar até liberar a votação. Os +3 entram no cálculo ao finalizar a rodada.</p>
                         </div>
-
+                        ${voters.length === 0
+                            ? `<p class="text-center text-sm font-extrabold text-emerald-300">🎉 Todo mundo que podia votar acertou! Não sobrou ninguém para votar.</p>
+                               <button onclick="finalizeRound()" ${busyAttrs('finalize')} class="w-full py-4 btn-primary text-xl">Finalizar e Calcular Pontos 🏆</button>`
+                            : `<button onclick="releaseVoting()" ${busyAttrs('releaseVote')} class="w-full py-4 btn-primary text-xl">Liberar Votação 🗳️</button>`}
+                        ` : `
+                        ${validatedPlayers.length ? `
                         <div>
-                            <h3 class="text-xs font-bold uppercase text-slate-300 mb-1">3. Votos pela letra (${votedCount} de ${voters.length})</h3>
+                            <h3 class="text-xs font-bold uppercase text-slate-300 mb-2">✅ Acertaram e saíram das letras (+3 pts cada)</h3>
+                            <div class="flex flex-wrap gap-2">
+                                ${validatedPlayers.map(pl => `<span class="inline-flex items-center gap-1.5 bg-emerald-500/25 border-2 border-emerald-400 rounded-full pl-1 pr-3 py-0.5 text-sm font-extrabold text-emerald-200">${avatarImg(pl.avatar, 'avatar-xs')}${escapeHTML(pl.name)}</span>`).join('')}
+                            </div>
+                        </div>` : ''}
+                        <div>
+                            <h3 class="text-xs font-bold uppercase text-slate-300 mb-1">${validatedPlayers.length ? '3' : '2'}. Votos pela letra (${votedCount} de ${voters.length})</h3>
                             <p class="text-xs text-purple-300 mb-2">${state.online.enabled
                                 ? 'Cada participante vota na letra pelo próprio celular. Se alguém travar, você pode registrar ou corrigir aqui.'
                                 : 'Pergunte a letra para cada jogador e registre aqui.'}</p>
@@ -2516,18 +2695,23 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
                                             <option value="">-- Letra --</option>
                                             ${state.votingOptions.map((opt, idx) => {
                                                 const isOwn = !opt.isOfficial && (opt.authorIds || []).includes(pl.id);
-                                                if (isOwn) return '';
+                                                if (isOwn || validatedAuthorOf(opt)) return '';
                                                 return `<option value="${escapeHTML(opt.id)}" ${(state.votes || {})[pl.id] === opt.id ? 'selected' : ''}>${optionLetter(idx)}</option>`;
                                             }).join('')}
                                         </select>
                                     </div>`;
                                 }).join('')}
+                                ${validatedPlayers.map(pl => `<div class="player-row p-2.5 flex items-center justify-between gap-2 opacity-80">
+                                    <span class="font-bold text-[15px] text-white flex items-center gap-2 min-w-0 flex-1">${avatarImg(pl.avatar, 'avatar-sm')} <span class="truncate">${escapeHTML(pl.name)}</span></span>
+                                    <span class="text-xs font-extrabold text-emerald-300 shrink-0">✅ Acertou — não vota</span>
+                                </div>`).join('')}
                             </div>
                         </div>
 
                         <button onclick="finalizeRound()" ${busyAttrs('finalize')} class="w-full py-4 btn-primary text-xl">
                             Finalizar e Calcular Pontos 🏆
                         </button>
+                        `}
                     </div>
                 `;
                 return;
@@ -2541,7 +2725,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
                         <div class="answer-card p-4 text-sm font-extrabold flip-in">
                             ✅ ${escapeHTML(state.currentQuestion.a)}
                         </div>
-                        <p class="text-xs text-slate-300">Marque quem acertou na escrita (mesmo com outras palavras) para ganhar +2 pts:</p>
+                        <p class="text-xs text-slate-300">Marque quem acertou o significado na escrita (mesmo com outras palavras): ganha <strong class="text-emerald-300">+3 pts</strong>, a letra sai do jogo e a pessoa não vota nesta rodada.</p>
                         <div class="space-y-2">
                             ${state.submissions.map(s => {
                                 const p = state.players.find(pl => pl.id === s.playerId);
@@ -2552,11 +2736,14 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
                                         <span class="min-w-0"><span class="text-xs font-black block">${p ? escapeHTML(p.name) : ''}</span>
                                         <span class="text-sm">${escapeHTML(s.text)}</span></span>
                                     </div>
-                                    <span class="text-xs font-bold">${s.isTruthValidated ? '✅ Acertou' : 'Marcar'}</span>
+                                    <span class="text-xs font-bold">${s.isTruthValidated ? '✅ Acertou +3' : 'Marcar'}</span>
                                 </button>`;
                             }).join('')}
                         </div>
-                        <button onclick="finalizeRound()" ${busyAttrs('finalize')} class="w-full py-4 btn-primary text-xl">Ver Pontuação da Rodada 🏆</button>
+                        ${eligibleVoters(state.players, null, state.submissions).length === 0
+                            ? `<p class="text-center text-sm font-extrabold text-emerald-300">🎉 Todo mundo acertou! Não sobrou ninguém para votar.</p>
+                               <button onclick="finalizeRound()" ${busyAttrs('finalize')} class="w-full py-4 btn-primary text-xl">Ver Pontuação da Rodada 🏆</button>`
+                            : `<button onclick="startClassicVoting()" class="w-full py-4 btn-primary text-xl">Esconder e votar 🙈</button>`}
                     </div>
                 `;
                 return;
@@ -2589,10 +2776,12 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
                             <div class="space-y-2.5 stagger ${(state.votingOptions || []).length > 8 ? 'reveal-many' : ''}">
                                 ${state.votingOptions.map((opt, idx) => {
                                     const st = optionStyle(idx);
+                                    const validatedAuthorId = validatedAuthorOf(opt);
                                     const authors = opt.isOfficial
                                         ? '✅ Resposta oficial'
                                         : (opt.authorIds || []).map(id => {
                                             const ap = state.players.find(pl => pl.id === id);
+                                            if (id === validatedAuthorId) return ap ? '✅ ' + escapeHTML(ap.name) + ' acertou o significado (+3)' : '✅ Acertou o significado (+3)';
                                             return ap ? '✍️ Blefe de ' + escapeHTML(ap.name) : '✍️ Blefe';
                                         }).join(' • ') || '✍️ Blefe';
                                     const optVoters = Object.entries(state.votes || {})
@@ -2604,11 +2793,11 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
                                             <span class="read-option-letter" style="background:${st.bg};box-shadow:0 4px 0 ${st.shadow}">${optionLetter(idx)}</span>
                                             <span class="min-w-0 flex-1">
                                                 <span class="block text-[15px] font-extrabold text-white leading-snug">${escapeHTML(opt.text)}</span>
-                                                <span class="block text-xs font-black mt-1 ${opt.isOfficial ? 'text-emerald-300' : 'text-purple-300'}">${authors}</span>
+                                                <span class="block text-xs font-black mt-1 ${opt.isOfficial || validatedAuthorId ? 'text-emerald-300' : 'text-purple-300'}">${authors}</span>
                                                 <span class="flex flex-wrap items-center gap-1.5 mt-2">
                                                     ${optVoters.length
                                                         ? optVoters.map(vp => `<span class="vote-chip inline-flex items-center gap-1.5 bg-white/15 border border-white/25 rounded-full pl-1 pr-2.5 py-0.5 text-xs font-extrabold text-white">${avatarImg(vp.avatar, 'avatar-xs')}<span class="vote-chip-name">${escapeHTML(vp.name)}</span></span>`).join('')
-                                                        : '<span class="text-xs font-bold text-purple-300">Ninguém votou nesta</span>'}
+                                                        : `<span class="text-xs font-bold text-purple-300">${validatedAuthorId ? 'Fora da votação — acertou na escrita 🎉' : 'Ninguém votou nesta'}</span>`}
                                                 </span>
                                             </span>
                                         </div>
