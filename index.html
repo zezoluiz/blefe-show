@@ -110,7 +110,7 @@
     <header class="sticky top-0 z-40 border-b border-cyan-400/25 bg-[#19083a]/80 backdrop-blur-xl">
         <div class="max-w-lg mx-auto px-3.5 py-2 flex items-center justify-between gap-2">
             <button type="button" onclick="confirmHome()" class="flex items-center gap-2 text-left group active:scale-95 transition">
-                <img src="logo.png" alt="Blefe Show" class="h-10 w-auto object-contain rounded-lg hidden"
+                <img src="logo.jpg" alt="Blefe Show" class="h-9 w-16 object-cover rounded-lg hidden"
                     onload="this.classList.remove('hidden'); this.nextElementSibling.classList.add('hidden');"
                     onerror="this.classList.add('hidden');">
                 <div class="flex items-center gap-2">
@@ -133,7 +133,7 @@
     </header>
 
     <!-- Área principal -->
-    <main class="flex-1 w-full max-w-lg mx-auto px-3 sm:px-4 py-4 sm:py-6 flex flex-col justify-center">
+    <main class="flex-1 w-full max-w-lg mx-auto px-3 sm:px-4 py-2 sm:py-6 flex flex-col justify-center">
         <div id="app" class="w-full"></div>
     </main>
 
@@ -1330,51 +1330,54 @@
             if (state.screen === 'SETUP') {
                 const remaining = QUESTIONS_BANK.length - state.usedQuestionIndices.length;
                 container.innerHTML = `
-                    <div class="glass-card rounded-3xl p-5 sm:p-7 animate-pop space-y-5">
+                    <div class="glass-card rounded-3xl p-4 sm:p-6 animate-pop space-y-3">
                         <div class="text-center">
-                            <img src="logo.png" alt="Blefe Show" class="mx-auto w-56 sm:w-64 h-auto rounded-2xl mb-2 hidden"
-                                onload="this.classList.remove('hidden'); this.nextElementSibling.classList.add('hidden');"
-                                onerror="this.classList.add('hidden');">
-                            <div class="mb-2 select-none">
-                                <div class="logo-blefe text-5xl sm:text-6xl font-black tracking-tight leading-none">BLEFE</div>
-                                <div class="logo-show inline-block px-5 py-0.5 rounded-full text-sm sm:text-base font-black text-white tracking-[0.22em] -mt-1">SHOW</div>
+                            <div class="relative mx-auto w-full max-w-[300px] h-[100px] sm:h-[124px] rounded-2xl overflow-hidden mb-2">
+                                <div class="absolute inset-0 flex flex-col items-center justify-center select-none" aria-hidden="true">
+                                    <div class="logo-blefe text-4xl sm:text-5xl font-black tracking-tight leading-none">BLEFE</div>
+                                    <div class="logo-show inline-block px-4 py-0.5 rounded-full text-xs sm:text-sm font-black text-white tracking-[0.22em] -mt-0.5">SHOW</div>
+                                </div>
+                                <img src="logo.jpg" alt="Blefe Show" class="absolute left-1/2 top-1/2 w-[270px] sm:w-[330px] h-[152px] sm:h-[186px] max-w-none -translate-x-1/2 -translate-y-[52%]"
+                                    onerror="this.classList.add('hidden');">
                             </div>
-                            <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-fuchsia-500/20 border border-cyan-400/35 text-cyan-200 text-xs font-bold mb-2">
-                                ⭐ ${remaining} perguntas inéditas
+                            <div class="flex items-center justify-center gap-2 flex-nowrap">
+                                <h2 class="font-display text-[17px] sm:text-2xl font-extrabold text-white whitespace-nowrap">Escolha como jogar</h2>
+                                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-fuchsia-500/20 border border-cyan-400/35 text-cyan-200 text-[10px] sm:text-[11px] font-bold whitespace-nowrap shrink-0">
+                                    ⭐ ${remaining} perguntas inéditas
+                                </span>
                             </div>
-                            <h2 class="font-display text-xl sm:text-2xl font-extrabold text-white">Escolha como jogar</h2>
                         </div>
 
-                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                        <div class="grid grid-cols-3 gap-1.5 sm:gap-2">
                             <button type="button" onclick="setGameMode('ONLINE')"
-                                class="p-3 rounded-2xl border text-left transition ${state.gameMode === 'ONLINE'
+                                class="p-2 sm:p-3 rounded-2xl border text-left transition ${state.gameMode === 'ONLINE'
                                     ? 'bg-emerald-600/20 border-emerald-500 text-white'
                                     : 'bg-slate-800/60 border-slate-700 text-slate-400 hover:bg-slate-800'}">
-                                <span class="font-bold text-sm block">🌐 Cada um no celular</span>
-                                <span class="text-[11px] opacity-80 block mt-0.5">Todos digitam ao mesmo tempo com código de sala.</span>
+                                <span class="font-bold text-xs sm:text-sm block leading-tight">🌐 Cada um no celular</span>
+                                <span class="hidden sm:block text-[11px] opacity-80 mt-0.5">Todos digitam ao mesmo tempo com código de sala.</span>
                             </button>
                             <button type="button" onclick="setGameMode('NARRATOR')"
-                                class="p-3 rounded-2xl border text-left transition ${state.gameMode === 'NARRATOR'
+                                class="p-2 sm:p-3 rounded-2xl border text-left transition ${state.gameMode === 'NARRATOR'
                                     ? 'bg-indigo-600/20 border-indigo-500 text-white'
                                     : 'bg-slate-800/60 border-slate-700 text-slate-400 hover:bg-slate-800'}">
-                                <span class="font-bold text-sm block">🎙️ Narrador (Local)</span>
-                                <span class="text-[11px] opacity-80 block mt-0.5">Um lê as opções e registra todos os votos rápido.</span>
+                                <span class="font-bold text-xs sm:text-sm block leading-tight">🎙️ Narrador (Local)</span>
+                                <span class="hidden sm:block text-[11px] opacity-80 mt-0.5">Um lê as opções e registra todos os votos rápido.</span>
                             </button>
                             <button type="button" onclick="setGameMode('CLASSIC')"
-                                class="p-3 rounded-2xl border text-left transition ${state.gameMode === 'CLASSIC'
+                                class="p-2 sm:p-3 rounded-2xl border text-left transition ${state.gameMode === 'CLASSIC'
                                     ? 'bg-indigo-600/20 border-indigo-500 text-white'
                                     : 'bg-slate-800/60 border-slate-700 text-slate-400 hover:bg-slate-800'}">
-                                <span class="font-bold text-sm block">📱 Passa o Aparelho</span>
-                                <span class="text-[11px] opacity-80 block mt-0.5">Cada um vota em segredo no mesmo celular.</span>
+                                <span class="font-bold text-xs sm:text-sm block leading-tight">📱 Passa o Aparelho</span>
+                                <span class="hidden sm:block text-[11px] opacity-80 mt-0.5">Cada um vota em segredo no mesmo celular.</span>
                             </button>
                         </div>
 
                         ${state.gameMode === 'ONLINE' ? `
-                            <div class="p-4 rounded-2xl bg-emerald-950/30 border border-emerald-500/40 space-y-4">
+                            <div class="p-3 sm:p-4 rounded-2xl bg-emerald-950/30 border border-emerald-500/40 space-y-3">
                                 ${state.online.error ? `<div class="p-2.5 rounded-xl bg-rose-500/20 border border-rose-500/50 text-rose-200 text-xs font-semibold">${escapeHTML(state.online.error)}</div>` : ''}
                                 ${state.online.statusText ? `<div class="p-2.5 rounded-xl bg-indigo-500/20 text-indigo-200 text-xs font-semibold">${escapeHTML(state.online.statusText)}</div>` : ''}
                                 ${state.online.savedRoom ? `
-                                    <div class="p-3 rounded-xl bg-cyan-500/15 border border-cyan-400/40 flex items-center justify-between gap-2">
+                                    <div class="p-2.5 rounded-xl bg-cyan-500/15 border border-cyan-400/40 flex flex-wrap items-center justify-between gap-2">
                                         <span class="text-xs font-bold text-cyan-100">Sala ${escapeHTML(state.online.savedRoom.code)} em andamento neste aparelho</span>
                                         <span class="flex gap-1.5 shrink-0">
                                             <button type="button" onclick="resumeSavedOnlineRoom()" ${busyAttrs('joinRoom')} class="px-3 py-2 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-xs font-bold text-white">Voltar para a sala ${escapeHTML(state.online.savedRoom.code)}</button>
@@ -1383,44 +1386,54 @@
                                     </div>
                                 ` : ''}
 
-                                <div>
-                                    <h3 class="text-sm font-bold text-white mb-1">🎙️ Sou o Mestre da Rodada</h3>
-                                    <p class="text-xs text-slate-300 mb-2">Escolha como será o narrador na partida online:</p>
-                                    <div class="flex gap-2 mb-2.5">
+                                <div class="space-y-2">
+                                    <div>
+                                        <h3 class="text-sm font-bold text-white">🎮 Criar sala online</h3>
+                                        <p class="text-[11px] text-slate-300">Crie a sala, compartilhe o código — e jogue também.</p>
+                                    </div>
+                                    <div class="flex items-center gap-2">
+                                        <span class="w-11 h-11 shrink-0 grid place-items-center rounded-xl bg-slate-900 border border-emerald-500/50 text-2xl" title="Seu avatar">${safeAvatar(state.online.myAvatar)}</span>
                                         <input type="text" maxlength="${MAX_NAME_LENGTH}" placeholder="Seu nome" value="${escapeHTML(state.online.myName)}"
                                             oninput="state.online.myName = this.value"
-                                            class="flex-1 px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-sm focus:border-emerald-500 focus:outline-none">
-                                        <div class="flex flex-wrap items-center gap-1 max-w-[220px]">
-                                            ${AVATARS.map(a => `<button type="button" onclick="setOnlineAvatar('${a}')" class="w-9 h-9 rounded-lg text-lg ${state.online.myAvatar === a ? 'bg-emerald-600/40 border border-emerald-400' : 'bg-slate-900 border border-slate-700'}">${a}</button>`).join('')}
-                                        </div>
+                                            class="flex-1 min-w-0 h-11 px-3 rounded-xl bg-slate-900 border border-slate-700 text-white text-sm focus:border-emerald-500 focus:outline-none">
                                     </div>
-                                    <div class="grid grid-cols-2 gap-2 mb-2.5">
+                                    <div class="flex items-center gap-1.5 overflow-x-auto pb-1 custom-scrollbar" role="group" aria-label="Escolha seu avatar">
+                                        <span class="text-[11px] font-bold text-slate-400 shrink-0">Avatar:</span>
+                                        ${AVATARS.map(a => `<button type="button" onclick="setOnlineAvatar('${a}')" aria-label="Avatar ${a}" class="w-10 h-10 shrink-0 rounded-lg text-lg ${state.online.myAvatar === a ? 'bg-emerald-600/40 border-2 border-emerald-400' : 'bg-slate-900 border border-slate-700'}">${a}</button>`).join('')}
+                                    </div>
+                                    <div class="grid grid-cols-2 gap-2">
                                         <button type="button" onclick="setOnlineNarratorMode('FIXED')"
-                                            class="py-2 px-2 rounded-xl border text-xs font-bold transition ${state.online.narratorMode === 'FIXED' ? 'bg-emerald-600/30 border-emerald-400 text-white' : 'bg-slate-900 border-slate-700 text-slate-400'}">
-                                            🎙️ Narrador Fixo
+                                            class="py-1.5 px-2 rounded-xl border text-xs font-bold transition ${state.online.narratorMode === 'FIXED' ? 'bg-emerald-600/30 border-emerald-400 text-white' : 'bg-slate-900 border-slate-700 text-slate-400'}">
+                                            🎙️ Narrador fixo
+                                            <span class="block text-[10px] font-medium opacity-80">Você lê todas as rodadas</span>
                                         </button>
                                         <button type="button" onclick="setOnlineNarratorMode('ROTATING')"
-                                            class="py-2 px-2 rounded-xl border text-xs font-bold transition ${state.online.narratorMode === 'ROTATING' ? 'bg-emerald-600/30 border-emerald-400 text-white' : 'bg-slate-900 border-slate-700 text-slate-400'}">
-                                            🔄 1 por Rodada
+                                            class="py-1.5 px-2 rounded-xl border text-xs font-bold transition ${state.online.narratorMode === 'ROTATING' ? 'bg-emerald-600/30 border-emerald-400 text-white' : 'bg-slate-900 border-slate-700 text-slate-400'}">
+                                            🔄 Um por rodada
+                                            <span class="block text-[10px] font-medium opacity-80">A narração reveza entre todos</span>
                                         </button>
                                     </div>
-                                    <button type="button" onclick="createOnlineRoom()" ${busyAttrs('createRoom')} class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 font-bold text-white text-sm transition">
-                                        Criar Nova Sala Online 🚀
+                                    <button type="button" onclick="createOnlineRoom()" ${busyAttrs('createRoom')} class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 font-bold text-white text-sm transition">
+                                        Criar sala e pegar o código 🚀
                                     </button>
                                 </div>
 
-                                <div class="border-t border-slate-700/70 pt-3">
-                                    <h3 class="text-sm font-bold text-white mb-2">📱 Sou Jogador</h3>
-                                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-2">
+                                <div class="border-t border-slate-700/70 pt-3 space-y-2">
+                                    <div>
+                                        <h3 class="text-sm font-bold text-white">📱 Entrar numa sala</h3>
+                                        <p class="text-[11px] text-slate-300">Recebeu um código? Entre com nome e código.</p>
+                                    </div>
+                                    <div class="grid grid-cols-[44px_1fr_104px] gap-2">
+                                        <span class="h-11 grid place-items-center rounded-xl bg-slate-900 border border-indigo-500/50 text-2xl" title="Seu avatar (escolhido acima)">${safeAvatar(state.online.myAvatar)}</span>
                                         <input type="text" maxlength="${MAX_NAME_LENGTH}" placeholder="Seu nome" value="${escapeHTML(state.online.myName)}"
                                             oninput="state.online.myName = this.value"
-                                            class="px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-sm focus:border-emerald-500 focus:outline-none">
-                                        <input type="text" maxlength="4" placeholder="Código (ex: BLF4)" value="${escapeHTML(state.online.joinCodeInput)}"
+                                            class="min-w-0 h-11 px-3 rounded-xl bg-slate-900 border border-slate-700 text-white text-sm focus:border-indigo-500 focus:outline-none">
+                                        <input type="text" maxlength="4" placeholder="Código" value="${escapeHTML(state.online.joinCodeInput)}"
                                             oninput="state.online.joinCodeInput = this.value.toUpperCase()"
-                                            class="px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-sm uppercase tracking-widest font-bold focus:border-emerald-500 focus:outline-none">
+                                            class="min-w-0 h-11 px-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-sm uppercase tracking-[0.2em] text-center font-bold focus:border-indigo-500 focus:outline-none">
                                     </div>
-                                    <button type="button" onclick="joinOnlineRoom(false)" ${busyAttrs('joinRoom')} class="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 font-bold text-white text-sm transition">
-                                        Entrar na Sala
+                                    <button type="button" onclick="joinOnlineRoom(false)" ${busyAttrs('joinRoom')} class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 font-bold text-white text-sm transition">
+                                        Entrar na sala
                                     </button>
                                 </div>
                             </div>
@@ -1473,7 +1486,7 @@
                             </div>
                         `}
 
-                        <div class="text-center pt-1">
+                        <div class="text-center">
                             <button type="button" onclick="resetQuestionHistory()" class="text-[11px] text-slate-400 hover:text-indigo-300 underline">
                                 Resetar histórico de perguntas (${state.usedQuestionIndices.length} usadas)
                             </button>
