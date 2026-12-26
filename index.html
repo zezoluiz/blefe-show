@@ -267,6 +267,7 @@
                 <li>• <strong class="text-white">Proibido autovoto:</strong> Ninguém pode votar na própria resposta.</li>
             </ul>
             <button type="button" onclick="closeRulesModal()" class="w-full py-3 btn-primary text-lg">Entendi!</button>
+            <button type="button" onclick="resetQuestionHistory(); closeRulesModal();" class="w-full py-2 mt-2 btn-ghost text-xs">Resetar histórico de perguntas deste aparelho</button>
         </div>
     </div>
 
@@ -313,60 +314,265 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     </script>
     <script>
         // ==========================================
-        // BANCO DE PERGUNTAS (Curiosidades & Palavras Raras)
-        // Alterna respostas curtas e longas para dificultar o blefe
+        // BANCO DE PERGUNTAS: 254 itens aprovados (palavras difíceis +
+        // curiosidades), respostas curtas/médias/longas alternadas sem
+        // padrão, com id estável para o histórico inteligente por jogador.
         // ==========================================
         const QUESTIONS_BANK = [
-            { q: "O que significa a palavra 'PETRICOR'?", a: "O cheiro característico que a terra seca exala quando começa a chover, causado por óleos vegetais e pela bactéria geosmina." },
-            { q: "Qual é a capital do Quirguistão?", a: "Bisqueque." },
-            { q: "O que é um 'DEFLT' ou melhor, o que significa 'EFÊMERO'?", a: "Aquilo que dura apenas um dia ou pouquíssimo tempo." },
-            { q: "Em 1932, a Austrália declarou guerra contra qual animal (e perdeu)?", a: "Emus." },
-            { q: "O que significa a palavra 'PROSAICO'?", a: "Comum, banal ou sem imaginação, que se assemelha à prosa do dia a dia em vez de algo poético." },
-            { q: "Qual era o nome do primeiro animal enviado ao espaço que voltou vivo?", a: "As cadelas Belka e Strelka." },
-            { q: "O que é 'ACRIBIA'?", a: "Rigor extremo e cuidado minucioso nos detalhes de um trabalho ou pesquisa." },
-            { q: "Qual país possui mais pirâmides no mundo?", a: "Sudão, com mais de 200 pirâmides construídas pelos antigos reis núbios." },
-            { q: "O que significa 'INSIPIDEZ'?", a: "Falta de sabor ou de graça." },
-            { q: "Por que os flamingos são cor-de-rosa?", a: "Porque se alimentam de algas e pequenos crustáceos ricos em pigmentos carotenoides." },
-            { q: "O que significa a palavra 'VEROSSÍMIL'?", a: "Que parece verdadeiro ou provável." },
-            { q: "Qual é o único planeta do Sistema Solar que gira no sentido horário (ao contrário dos demais)?", a: "Vênus." },
-            { q: "O que é 'PERNÓSTICO'?", a: "Alguém que fala ou age com pretensão, querendo parecer mais culto ou inteligente do que realmente é." },
-            { q: "Quantos corações tem um polvo?", a: "Três." },
-            { q: "O que significa 'LOBREGAMENTE'?", a: "De maneira sombria, triste ou sinistra." },
-            { q: "De qual país é originária a famosa 'batata frita' (French Fries)?", a: "Bélgica, onde monges e camponeses fritavam batatas cortadas em tiras quando os rios congelavam no inverno." },
-            { q: "O que é 'INÓCUO'?", a: "Inofensivo, que não causa dano." },
-            { q: "Qual fruta contém uma enzima (bromelina) que 'digere' proteínas e faz a boca arder?", a: "Abacaxi." },
-            { q: "O que significa 'ALDRABAR'?", a: "Fazer algo mal feito ou de forma desonesta; também significa fechar a porta com aldraba." },
-            { q: "Qual é o metal líquido em temperatura ambiente?", a: "Mercúrio." },
-            { q: "O que significa 'SÓFRAGO'?", a: "Pessoa gulosa, voraz, que come com excesso." },
-            { q: "Por que o céu é azul?", a: "Porque a luz azul do Sol tem comprimento de onda mais curto e se espalha muito mais pelas moléculas da atmosfera." },
-            { q: "O que é 'OBNUBILAR'?", a: "Escurecer, turvar a vista ou confundir o raciocínio de alguém." },
-            { q: "Qual é o osso mais longo do corpo humano?", a: "Fêmur." },
-            { q: "O que significa 'ESDRÚXULO'?", a: "Algo estranho, esquisito, fora do comum ou excêntrico." },
-            { q: "Em qual país nasceu o famoso sanduíche 'croissant'?", a: "Áustria (criado em Viena em formato de meia-lua antes de se popularizar na França)." },
-            { q: "O que é 'PACÍFICO' no sentido de 'INÓSPITO' — pera, o que significa 'INÓSPITO'?", a: "Lugar hostil, desagradável e difícil de habitar ou permanecer." },
-            { q: "Qual animal consegue dormir com metade do cérebro acordado?", a: "Golfinho." },
-            { q: "O que significa 'TACITURNO'?", a: "Pessoa calada, silenciosa e de poucas palavras, geralmente com ar melancólico." },
-            { q: "Qual é o idioma oficial da Etiópia?", a: "Amárico." },
-            { q: "O que é 'IMBERBE'?", a: "Que ainda não tem barba; muito jovem ou inexperiente." },
-            { q: "Por que as cebolas fazem chorar?", a: "Ao cortá-las, elas liberam um gás sulfuroso que reage com a umidade dos olhos formando um ácido leve." },
-            { q: "O que significa 'EXÍGUO'?", a: "Muito pequeno, escasso ou insuficiente." },
-            { q: "Qual é a moeda oficial da Hungria?", a: "Florim húngaro." },
-            { q: "O que é 'PROLIXO'?", a: "Alguém que fala ou escreve demais, dando voltas desnecessárias para explicar algo simples." },
-            { q: "Qual o nome do medo irracional de patos observando você?", a: "Anatidaefobia." },
-            { q: "O que significa 'ABSTRUSO'?", a: "Difícil de entender, obscuro ou complexo." },
-            { q: "Qual o único continente onde não existem abelhas nativas?", a: "Antártida." },
-            { q: "O que é 'MAGNÂNIMO'?", a: "Pessoa de grande coração, generosa e capaz de perdoar facilmente." },
-            { q: "De que cor é o suor do hipopótamo?", a: "Vermelho-alaranjado, funcionando como protetor solar e antibiótico natural." },
-            { q: "O que significa 'INFLEXÍVEL'?", a: "Que não se dobra, rígido ou que não muda de opinião." },
-            { q: "Qual cidade brasileira é conhecida como 'Atenas Brasileira'?", a: "São Luís (Maranhão)." },
-            { q: "O que é 'LACÔNICO'?", a: "Que se expressa com pouquíssimas palavras, de forma breve e direta." },
-            { q: "Quanto tempo dura, em média, um ano em Plutão?", a: "Cerca de 248 anos terrestres." },
-            { q: "O que significa 'SOLERTE'?", a: "Esperto, astuto, sagaz ou velhaco." },
-            { q: "Qual é a montanha mais alta do Sistema Solar?", a: "Monte Olimpo, em Marte, com quase 22 km de altura." },
-            { q: "O que é 'PARCIMÔNIA'?", a: "Economia, moderação e cuidado ao gastar dinheiro ou usar recursos." },
-            { q: "Qual animal tem a mordida mais forte do reino animal?", a: "Crocodilo-de-água-salgada." },
-            { q: "O que significa 'SUCINTO'?", a: "Curto e direto." },
-            { q: "Por que os gatos sempre parecem cair de pé?", a: "Porque possuem um reflexo de endireitamento extremamente rápido e uma coluna muito flexível que gira o corpo no ar." }
+            {"id": "q001", "q": "O que significa a palavra 'PETRICOR'?", "a": "O cheiro da terra seca quando começa a chover.", "termo": "petricor", "categoria": "natureza", "dificuldade": "média", "origem": "existente", "estilo_resposta": "curta"},
+            {"id": "q002", "q": "Qual é a capital do Quirguistão?", "a": "Bisqueque, capital e maior cidade do Quirguistão, país da Ásia Central.", "termo": "Bisqueque", "categoria": "geografia", "dificuldade": "difícil", "origem": "existente", "estilo_resposta": "media"},
+            {"id": "q003", "q": "O que significa a palavra 'EFÊMERO'?", "a": "É aquilo que dura pouquíssimo tempo, quase como um sopro. A palavra vem da ideia de algo que dura só um dia, por isso serve para falar de uma alegria passageira, uma moda rápida ou uma flor que murcha logo.", "termo": "efêmero", "categoria": "palavras", "dificuldade": "média", "origem": "existente", "estilo_resposta": "longa"},
+            {"id": "q004", "q": "Em 1932, a Austrália declarou guerra contra qual animal (e perdeu)?", "a": "Contra os emus, aves grandes que invadiam as plantações australianas e escaparam dos soldados enviados para controlá-las.", "termo": "emu", "categoria": "animais", "dificuldade": "média", "origem": "existente", "estilo_resposta": "media"},
+            {"id": "q005", "q": "O que significa a palavra 'PROSAICO'?", "a": "Comum, banal, sem poesia nem imaginação.", "termo": "prosaico", "categoria": "palavras", "dificuldade": "difícil", "origem": "existente", "estilo_resposta": "curta"},
+            {"id": "q006", "q": "Quais foram os primeiros animais enviados ao espaço que voltaram vivos?", "a": "Moscas-das-frutas, lançadas em 1947.", "termo": "moscas-das-frutas no espaço", "categoria": "animais", "dificuldade": "difícil", "origem": "existente", "estilo_resposta": "curta"},
+            {"id": "q007", "q": "O que é 'ACRIBIA'?", "a": "É o rigor extremo e o cuidado minucioso com cada detalhe de um trabalho ou de uma pesquisa. Quem tem acribia não deixa passar nem a menor imprecisão, conferindo tudo com um capricho quase obsessivo.", "termo": "acribia", "categoria": "palavras", "dificuldade": "difícil", "origem": "existente", "estilo_resposta": "longa"},
+            {"id": "q008", "q": "Qual país possui mais pirâmides no mundo?", "a": "O Sudão, com mais de 200 pirâmides construídas pelos antigos reis núbios — mais do que no Egito.", "termo": "Sudão", "categoria": "geografia", "dificuldade": "média", "origem": "existente", "estilo_resposta": "media"},
+            {"id": "q009", "q": "O que significa 'INSIPIDEZ'?", "a": "Falta de sabor ou de graça.", "termo": "insipidez", "categoria": "palavras", "dificuldade": "média", "origem": "existente", "estilo_resposta": "curta"},
+            {"id": "q011", "q": "O que significa a palavra 'VEROSSÍMIL'?", "a": "Que parece verdadeiro e provável, mesmo sem garantia de que seja fato. É a palavra para histórias e desculpas que soam críveis: fazem sentido e poderiam muito bem ter acontecido de verdade.", "termo": "verossímil", "categoria": "palavras", "dificuldade": "média", "origem": "existente", "estilo_resposta": "longa"},
+            {"id": "q013", "q": "O que é 'PERNÓSTICO'?", "a": "Quem quer parecer mais culto do que é.", "termo": "pernóstico", "categoria": "palavras", "dificuldade": "difícil", "origem": "existente", "estilo_resposta": "curta"},
+            {"id": "q014", "q": "Quantos corações tem um polvo?", "a": "Três.", "termo": "polvo", "categoria": "animais", "dificuldade": "fácil", "origem": "existente", "estilo_resposta": "curta"},
+            {"id": "q015", "q": "O que significa 'LOBREGAMENTE'?", "a": "De modo sombrio, triste e sinistro.", "termo": "lobregamente", "categoria": "palavras", "dificuldade": "difícil", "origem": "existente", "estilo_resposta": "curta"},
+            {"id": "q016", "q": "De qual país é originária a famosa 'batata frita' (French Fries)?", "a": "A Bélgica, segundo a tradição mais famosa. Camponeses do vale do rio Mosa, acostumados a fritar peixinhos, teriam cortado batatas em tiras quando o rio congelava no inverno. A França também reivindica a invenção, mas na Bélgica a batata frita virou orgulho nacional.", "termo": "batata frita", "categoria": "comidas", "dificuldade": "média", "origem": "existente", "estilo_resposta": "longa"},
+            {"id": "q017", "q": "O que é 'INÓCUO'?", "a": "Inofensivo, que não causa dano.", "termo": "inócuo", "categoria": "palavras", "dificuldade": "média", "origem": "existente", "estilo_resposta": "curta"},
+            {"id": "q019", "q": "O que significa 'ALDRABAR'?", "a": "Fazer malfeito; fechar com aldraba.", "termo": "aldrabar", "categoria": "palavras", "dificuldade": "difícil", "origem": "existente", "estilo_resposta": "curta"},
+            {"id": "q021", "q": "O que significa 'SÓFRAGO'?", "a": "Pessoa gulosa, que come com excesso.", "termo": "sófrago", "categoria": "palavras", "dificuldade": "difícil", "origem": "existente", "estilo_resposta": "curta"},
+            {"id": "q022", "q": "Por que o céu é azul?", "a": "A luz azul do Sol se espalha mais na atmosfera.", "termo": "céu azul", "categoria": "natureza", "dificuldade": "média", "origem": "existente", "estilo_resposta": "curta"},
+            {"id": "q023", "q": "O que é 'OBNUBILAR'?", "a": "Escurecer ou turvar a vista, e também confundir o raciocínio de alguém, como uma nuvem sobre a mente.", "termo": "obnubilar", "categoria": "palavras", "dificuldade": "difícil", "origem": "existente", "estilo_resposta": "media"},
+            {"id": "q025", "q": "O que significa 'ESDRÚXULO'?", "a": "Estranho, esquisito, fora do comum, meio excêntrico. Serve para ideias, roupas ou comportamentos que fogem tanto do esperado que chamam atenção pelo absurdo ou pela bizarrice.", "termo": "esdrúxulo", "categoria": "palavras", "dificuldade": "média", "origem": "existente", "estilo_resposta": "longa"},
+            {"id": "q026", "q": "Em qual país nasceu o famoso sanduíche 'croissant'?", "a": "Nasceu na Áustria, em Viena, em formato de meia-lua, e só depois se popularizou na França.", "termo": "croissant", "categoria": "comidas", "dificuldade": "média", "origem": "existente", "estilo_resposta": "media"},
+            {"id": "q027", "q": "O que significa a palavra 'INÓSPITO'?", "a": "Descreve um lugar hostil e desagradável, difícil de habitar ou de permanecer por muito tempo.", "termo": "inóspito", "categoria": "palavras", "dificuldade": "média", "origem": "existente", "estilo_resposta": "media"},
+            {"id": "q028", "q": "Qual animal consegue dormir com metade do cérebro acordado?", "a": "O golfinho. Ele alterna os hemisférios do cérebro: um descansa enquanto o outro fica alerta, ajudando a respirar e a vigiar o entorno. Assim, dorme sem desligar totalmente.", "termo": "golfinho", "categoria": "animais", "dificuldade": "média", "origem": "existente", "estilo_resposta": "longa"},
+            {"id": "q029", "q": "O que significa 'TACITURNO'?", "a": "É quem fala pouco, guarda silêncio e prefere observar a conversar. Costuma ter um ar sério ou melancólico, sem ser necessariamente triste: é só o jeito reservado de ser. O contrário seria alguém expansivo e tagarela.", "termo": "taciturno", "categoria": "palavras", "dificuldade": "média", "origem": "existente", "estilo_resposta": "longa"},
+            {"id": "q030", "q": "Qual é o idioma oficial da Etiópia?", "a": "Amárico.", "termo": "amárico", "categoria": "geografia", "dificuldade": "difícil", "origem": "existente", "estilo_resposta": "curta"},
+            {"id": "q031", "q": "O que é 'IMBERBE'?", "a": "Imberbe é quem ainda não tem barba, geralmente por ser muito jovem. Por extensão, a palavra também descreve alguém inexperiente, que ainda está começando em alguma coisa. É como dizer que a pessoa ainda não criou barba no assunto.", "termo": "imberbe", "categoria": "palavras", "dificuldade": "média", "origem": "existente", "estilo_resposta": "longa"},
+            {"id": "q033", "q": "O que significa 'EXÍGUO'?", "a": "Significa muito pequeno, escasso ou insuficiente, em quantidade bem menor do que o necessário.", "termo": "exíguo", "categoria": "palavras", "dificuldade": "média", "origem": "existente", "estilo_resposta": "media"},
+            {"id": "q034", "q": "Qual é a moeda oficial da Hungria?", "a": "O florim húngaro, chamado de forint na Hungria, país europeu que não adotou o euro.", "termo": "florim húngaro", "categoria": "geografia", "dificuldade": "difícil", "origem": "existente", "estilo_resposta": "media"},
+            {"id": "q035", "q": "O que é 'PROLIXO'?", "a": "É quem fala ou escreve demais, dando voltas e mais voltas para explicar algo simples. Em vez de ir direto ao ponto, enche o texto de detalhes desnecessários. Ironicamente, explicar 'prolixo' de forma prolixa levaria um tempão.", "termo": "prolixo", "categoria": "palavras", "dificuldade": "média", "origem": "existente", "estilo_resposta": "longa"},
+            {"id": "q036", "q": "O que é a 'ANATIDAEFOBIA'?", "a": "É um termo humorístico para o medo de que, em algum lugar, um pato esteja observando você. Apesar do nome pomposo, não é uma fobia reconhecida pela medicina: nasceu como piada.", "termo": "anatidaefobia", "categoria": "palavras", "dificuldade": "difícil", "origem": "existente", "estilo_resposta": "longa"},
+            {"id": "q037", "q": "O que significa 'ABSTRUSO'?", "a": "Abstruso é o que é difícil de entender, obscuro ou complicado demais. Um texto abstruso exige reler várias vezes e ainda deixa dúvidas. Não é só ser profundo: é ser confuso a ponto de esconder o sentido.", "termo": "abstruso", "categoria": "palavras", "dificuldade": "difícil", "origem": "existente", "estilo_resposta": "longa"},
+            {"id": "q038", "q": "Qual o único continente onde não existem abelhas nativas?", "a": "A Antártida, o continente gelado que cobre o Polo Sul. O frio extremo, os ventos fortes e a quase total ausência de flores tornam impossível a vida de abelhas nativas por lá.", "termo": "Antártida", "categoria": "geografia", "dificuldade": "média", "origem": "existente", "estilo_resposta": "longa"},
+            {"id": "q039", "q": "O que é 'MAGNÂNIMO'?", "a": "É alguém de coração grande: generoso, nobre nas atitudes e capaz de perdoar sem guardar rancor. Não é só dar coisas, é também não se vingar quando poderia, tratando os outros com grandeza.", "termo": "magnânimo", "categoria": "palavras", "dificuldade": "média", "origem": "existente", "estilo_resposta": "longa"},
+            {"id": "q040", "q": "De que cor é o suor do hipopótamo?", "a": "Vermelho-alaranjado, uma secreção da pele.", "termo": "hipopótamo", "categoria": "animais", "dificuldade": "média", "origem": "existente", "estilo_resposta": "curta"},
+            {"id": "q042", "q": "Qual cidade brasileira é conhecida como 'Atenas Brasileira'?", "a": "São Luís, capital do Maranhão, apelidada assim por sua tradição cultural e literária.", "termo": "São Luís", "categoria": "geografia", "dificuldade": "média", "origem": "existente", "estilo_resposta": "media"},
+            {"id": "q043", "q": "O que é 'LACÔNICO'?", "a": "É quem fala ou escreve com pouquíssimas palavras, de forma breve, direta e sem rodeios.", "termo": "lacônico", "categoria": "palavras", "dificuldade": "média", "origem": "existente", "estilo_resposta": "media"},
+            {"id": "q044", "q": "Quanto tempo dura, em média, um ano em Plutão?", "a": "Cerca de 248 anos terrestres: é o tempo que Plutão leva para dar uma volta completa ao redor do Sol.", "termo": "Plutão", "categoria": "natureza", "dificuldade": "média", "origem": "existente", "estilo_resposta": "media"},
+            {"id": "q045", "q": "O que significa 'SOLERTE'?", "a": "Esperto, astuto e sagaz.", "termo": "solerte", "categoria": "palavras", "dificuldade": "difícil", "origem": "existente", "estilo_resposta": "curta"},
+            {"id": "q046", "q": "Qual é a montanha mais alta do Sistema Solar?", "a": "O Monte Olimpo, em Marte, com quase 22 km.", "termo": "Monte Olimpo", "categoria": "natureza", "dificuldade": "difícil", "origem": "existente", "estilo_resposta": "curta"},
+            {"id": "q047", "q": "O que é 'PARCIMÔNIA'?", "a": "Economia e moderação: gastar ou usar recursos com cuidado, sem desperdício.", "termo": "parcimônia", "categoria": "palavras", "dificuldade": "média", "origem": "existente", "estilo_resposta": "media"},
+            {"id": "q048", "q": "Qual animal tem uma das mordidas mais fortes já medidas?", "a": "É o crocodilo-de-água-salgada, cuja mordida já foi medida com força de toneladas. Essa força ajuda a segurar presas grandes que tentam escapar. Curiosamente, os músculos que abrem a boca dele são bem mais fracos que os que fecham.", "termo": "crocodilo-de-água-salgada", "categoria": "animais", "dificuldade": "média", "origem": "existente", "estilo_resposta": "longa"},
+            {"id": "q051", "q": "O que é um 'AXOLOTE'?", "a": "É uma salamandra mexicana que passa a vida toda com cara de filhote, com brânquias externas em forma de penacho dos lados da cabeça. E ainda tem um superpoder: consegue regenerar partes do corpo perdidas.", "termo": "axolote", "categoria": "animais", "dificuldade": "média", "origem": "nova", "estilo_resposta": "longa"},
+            {"id": "q052", "q": "O que é um 'TARDÍGRADO'?", "a": "Um animal microscópico, o urso-d'água, famoso por resistir a temperaturas extremas e até ao vácuo do espaço.", "termo": "tardígrado", "categoria": "animais", "dificuldade": "difícil", "origem": "nova", "estilo_resposta": "media"},
+            {"id": "q053", "q": "O que é um 'PANGOLIM'?", "a": "Mamífero de escamas que come formigas e cupins.", "termo": "pangolim", "categoria": "animais", "dificuldade": "média", "origem": "nova", "estilo_resposta": "curta"},
+            {"id": "q054", "q": "O que é um 'NARVAL'?", "a": "É uma baleia do Ártico cujo macho tem um dente comprido e torcido, que cresce para fora como um chifre de unicórnio. Esse 'chifre' é, na verdade, um dente canino alongado em espiral.", "termo": "narval", "categoria": "animais", "dificuldade": "média", "origem": "nova", "estilo_resposta": "longa"},
+            {"id": "q055", "q": "O que é um 'OCAPI'?", "a": "É um parente da girafa das florestas do Congo, marrom-avermelhado e com pernas listradas como as de uma zebra.", "termo": "ocapi", "categoria": "animais", "dificuldade": "difícil", "origem": "nova", "estilo_resposta": "media"},
+            {"id": "q056", "q": "O que é uma 'EQUIDNA'?", "a": "É um mamífero espinhoso da Austrália e da Nova Guiné que faz tudo ao contrário: em vez de parir, bota ovos. Depois que os filhotes nascem, ele os alimenta com leite, como manda a cartilha dos mamíferos.", "termo": "equidna", "categoria": "animais", "dificuldade": "difícil", "origem": "nova", "estilo_resposta": "longa"},
+            {"id": "q057", "q": "Qual é a curiosidade mais famosa do 'VOMBATE', animal australiano?", "a": "Ele faz cocô em cubinhos! As fezes saem com formato cúbico e ele as empilha para marcar território. Como não são redondas, rolam menos e ficam no lugar, funcionando como um recadinho para outros vombates.", "termo": "vombate", "categoria": "animais", "dificuldade": "difícil", "origem": "nova", "estilo_resposta": "longa"},
+            {"id": "q058", "q": "Quem carrega os ovos no 'CAVALO-MARINHO', o macho ou a fêmea?", "a": "O macho. A fêmea deposita os ovos numa bolsa na barriga dele, onde eles ficam protegidos até os filhotes nascerem e saírem nadando. É um dos casos mais famosos de 'gravidez' masculina no reino animal.", "termo": "cavalo-marinho", "categoria": "animais", "dificuldade": "fácil", "origem": "nova", "estilo_resposta": "longa"},
+            {"id": "q060", "q": "Por que o 'CAMARÃO-LOUVA-A-DEUS' é temido no fundo do mar?", "a": "Dá um soco tão forte que quebra conchas e até vidro.", "termo": "camarão-louva-a-deus", "categoria": "animais", "dificuldade": "difícil", "origem": "nova", "estilo_resposta": "curta"},
+            {"id": "q061", "q": "Por que a 'ÁGUA-VIVA IMORTAL' ganhou esse apelido?", "a": "Porque, ao envelhecer ou se machucar, ela volta à fase jovem do ciclo de vida e pode recomeçar tudo de novo.", "termo": "água-viva imortal", "categoria": "animais", "dificuldade": "difícil", "origem": "nova", "estilo_resposta": "media"},
+            {"id": "q062", "q": "Qual é o maior roedor do mundo?", "a": "A capivara, que adora água.", "termo": "capivara", "categoria": "animais", "dificuldade": "fácil", "origem": "nova", "estilo_resposta": "curta"},
+            {"id": "q065", "q": "Como os 'SURICATOS' se protegem de predadores no deserto?", "a": "Eles se revezam na vigilância: um suricato fica em pé, de guarda, olhando ao redor, enquanto os outros procuram comida. Se aparece um predador, o vigia solta um chamado de alarme e todo o grupo corre para se esconder.", "termo": "suricato", "categoria": "animais", "dificuldade": "média", "origem": "nova", "estilo_resposta": "longa"},
+            {"id": "q066", "q": "De que cor é a língua da girafa?", "a": "Azul-arroxeada.", "termo": "girafa", "categoria": "animais", "dificuldade": "média", "origem": "nova", "estilo_resposta": "curta"},
+            {"id": "q067", "q": "A zebra é branca com listras pretas ou preta com listras brancas?", "a": "Preta com listras brancas: a pele é escura, e as listras brancas são áreas sem pigmento.", "termo": "zebra", "categoria": "animais", "dificuldade": "média", "origem": "nova", "estilo_resposta": "media"},
+            {"id": "q068", "q": "Qual órgão importante a 'ESTRELA-DO-MAR' não tem?", "a": "Cérebro — nem sangue ela tem.", "termo": "estrela-do-mar", "categoria": "animais", "dificuldade": "média", "origem": "nova", "estilo_resposta": "curta"},
+            {"id": "q069", "q": "Por que as 'LONTRAS-MARINHAS' dormem de mãos dadas?", "a": "Para não se separarem enquanto dormem flutuando de barriga para cima. De mãos dadas — ou agarradas a algas —, elas evitam ser levadas pela correnteza e acordar longe umas das outras.", "termo": "lontra-marinha", "categoria": "animais", "dificuldade": "média", "origem": "nova", "estilo_resposta": "longa"},
+            {"id": "q070", "q": "Por que o pelo da preguiça às vezes fica esverdeado?", "a": "Algas crescem no pelo e o deixam esverdeado.", "termo": "preguiça", "categoria": "animais", "dificuldade": "média", "origem": "nova", "estilo_resposta": "curta"},
+            {"id": "q071", "q": "De onde vem o 'AÇAFRÃO', o tempero mais caro do mundo?", "a": "Dos estigmas vermelhos da flor Crocus sativus; são necessárias milhares de flores para fazer um quilo do tempero.", "termo": "açafrão", "categoria": "comidas", "dificuldade": "média", "origem": "nova", "estilo_resposta": "media"},
+            {"id": "q072", "q": "De que planta vem a 'BAUNILHA'?", "a": "Vem de uma orquídea trepadeira: a baunilha é a vagem dessa flor, colhida e curada até ficar escura e perfumada. É esse processo de cura que desenvolve o aroma que conhecemos.", "termo": "baunilha", "categoria": "comidas", "dificuldade": "média", "origem": "nova", "estilo_resposta": "longa"},
+            {"id": "q074", "q": "Qual é a curiosidade da 'JABUTICABA'?", "a": "A jabuticaba nasce grudada diretamente no tronco e nos galhos grossos da árvore, e não nas pontinhas dos ramos. Por isso, na época da fruta, o tronco parece coberto de bolinhas pretas brilhantes. É uma cena bem diferente da maioria das frutas.", "termo": "jabuticaba", "categoria": "comidas", "dificuldade": "fácil", "origem": "nova", "estilo_resposta": "longa"},
+            {"id": "q075", "q": "O que é o 'PEQUI'?", "a": "Fruto amarelo do Cerrado, com espinhos na polpa.", "termo": "pequi", "categoria": "comidas", "dificuldade": "média", "origem": "nova", "estilo_resposta": "curta"},
+            {"id": "q076", "q": "O que é o 'TACACÁ'?", "a": "É um caldo quente típico da Amazônia, servido numa cuia. Leva tucupi, goma de tapioca, camarão seco e folhas de jambu, que dão uma leve dormência na boca. É comida de feira e de rua, para tomar bem quente.", "termo": "tacacá", "categoria": "comidas", "dificuldade": "difícil", "origem": "nova", "estilo_resposta": "longa"},
+            {"id": "q077", "q": "Qual é o efeito curioso da folha de 'JAMBU' na boca?", "a": "Deixa a língua dormente e formigando.", "termo": "jambu", "categoria": "comidas", "dificuldade": "difícil", "origem": "nova", "estilo_resposta": "curta"},
+            {"id": "q081", "q": "A 'MARMELADA' original é feita de qual fruta?", "a": "Do marmelo, fruta amarela parecida com pera dura.", "termo": "marmelada", "categoria": "comidas", "dificuldade": "média", "origem": "nova", "estilo_resposta": "curta"},
+            {"id": "q082", "q": "O que é 'TAHINE'?", "a": "É uma pasta cremosa de sementes de gergelim moídas, muito usada na culinária do Oriente Médio.", "termo": "tahine", "categoria": "comidas", "dificuldade": "média", "origem": "nova", "estilo_resposta": "media"},
+            {"id": "q083", "q": "O que é o 'MISSÔ'?", "a": "Pasta japonesa de soja fermentada, usada em sopas.", "termo": "missô", "categoria": "comidas", "dificuldade": "difícil", "origem": "nova", "estilo_resposta": "curta"},
+            {"id": "q084", "q": "O que é o 'KIMCHI'?", "a": "Vegetais fermentados e apimentados da Coreia.", "termo": "kimchi", "categoria": "comidas", "dificuldade": "difícil", "origem": "nova", "estilo_resposta": "curta"},
+            {"id": "q085", "q": "Do que é feito o 'TOFU'?", "a": "De leite de soja coalhado e prensado.", "termo": "tofu", "categoria": "comidas", "dificuldade": "média", "origem": "nova", "estilo_resposta": "curta"},
+            {"id": "q086", "q": "O que a palavra 'SUSHI' significa de verdade?", "a": "Refere-se ao arroz com vinagre; peixe cru só é sashimi.", "termo": "sushi", "categoria": "comidas", "dificuldade": "média", "origem": "nova", "estilo_resposta": "curta"},
+            {"id": "q088", "q": "O que é o 'FALAFEL'?", "a": "São bolinhos fritos e temperados de grão-de-bico, ou de fava, típicos da culinária do Oriente Médio.", "termo": "falafel", "categoria": "comidas", "dificuldade": "média", "origem": "nova", "estilo_resposta": "media"},
+            {"id": "q090", "q": "O que é 'GANACHE'?", "a": "É um creme feito de chocolate derretido misturado com creme de leite quente, até ficar liso e brilhante. Serve para rechear e cobrir bolos e tortas e, depois de frio, pode virar até trufa.", "termo": "ganache", "categoria": "comidas", "dificuldade": "média", "origem": "nova", "estilo_resposta": "longa"},
+            {"id": "q092", "q": "O que é um 'PARÉLIO'?", "a": "Pontos brilhantes ao lado do Sol, como sóis falsos, formados quando a luz atravessa cristais de gelo nas nuvens.", "termo": "parélio", "categoria": "natureza", "dificuldade": "difícil", "origem": "nova", "estilo_resposta": "media"},
+            {"id": "q093", "q": "O que é uma 'NUVEM LENTICULAR'?", "a": "Uma nuvem em forma de lente ou disco voador, comum sobre montanhas e já confundida com óvnis.", "termo": "nuvem lenticular", "categoria": "natureza", "dificuldade": "difícil", "origem": "nova", "estilo_resposta": "media"},
+            {"id": "q094", "q": "O que significa 'BIOLUMINESCÊNCIA'?", "a": "É a capacidade de seres vivos produzirem luz própria, como vaga-lumes e animais do fundo do mar.", "termo": "bioluminescência", "categoria": "natureza", "dificuldade": "média", "origem": "nova", "estilo_resposta": "media"},
+            {"id": "q096", "q": "O que é a 'RESTINGA'?", "a": "A restinga é a faixa de areia e vegetação baixa entre a praia e o continente. Suas plantas aguentam sal, sol forte, vento e solo pobre em nutrientes. Ela também ajuda a segurar a areia e protege a costa da força do mar.", "termo": "restinga", "categoria": "natureza", "dificuldade": "média", "origem": "nova", "estilo_resposta": "longa"},
+            {"id": "q097", "q": "O que é o 'IGAPÓ'?", "a": "É a floresta amazônica que fica meses alagada pelas águas escuras dos rios de água preta.", "termo": "igapó", "categoria": "natureza", "dificuldade": "difícil", "origem": "nova", "estilo_resposta": "media"},
+            {"id": "q098", "q": "O que é um 'IGARAPÉ'?", "a": "Um curso de água estreito da floresta amazônica, navegável de canoa. Em tupi, significa 'caminho de canoa'.", "termo": "igarapé", "categoria": "natureza", "dificuldade": "média", "origem": "nova", "estilo_resposta": "media"},
+            {"id": "q099", "q": "O que é a 'POROROCA'?", "a": "É uma onda grande que sobe o rio a partir da foz, quando a maré do oceano entra com força contra a correnteza. Ela avança rio acima fazendo um barulho forte, que deu origem ao nome. No Amazonas, o fenômeno é famoso e atrai até surfistas.", "termo": "pororoca", "categoria": "natureza", "dificuldade": "média", "origem": "nova", "estilo_resposta": "longa"},
+            {"id": "q100", "q": "O que é uma 'FALÉSIA'?", "a": "É um paredão íngreme de terra ou rocha na beira do mar, esculpido aos poucos pela erosão das ondas. Com o tempo, a água vai desgastando a base e a encosta fica quase vertical, como uma parede sobre a praia.", "termo": "falésia", "categoria": "natureza", "dificuldade": "média", "origem": "nova", "estilo_resposta": "longa"},
+            {"id": "q101", "q": "A 'ESTALACTITE' cresce do teto ou do chão da caverna?", "a": "Cresce do teto da caverna, pingando para baixo; a formação que sobe do chão se chama estalagmite.", "termo": "estalactite", "categoria": "natureza", "dificuldade": "média", "origem": "nova", "estilo_resposta": "media"},
+            {"id": "q102", "q": "A 'ESTALAGMITE' cresce do teto ou do chão da caverna?", "a": "Do chão, crescendo para cima com os minerais deixados pelos pingos que caem do teto, ao longo de milhares de anos.", "termo": "estalagmite", "categoria": "natureza", "dificuldade": "média", "origem": "nova", "estilo_resposta": "media"},
+            {"id": "q103", "q": "O que é um 'AQUÍFERO'?", "a": "Água subterrânea guardada entre rochas e sedimentos.", "termo": "aquífero", "categoria": "natureza", "dificuldade": "média", "origem": "nova", "estilo_resposta": "curta"},
+            {"id": "q104", "q": "O que é um 'MEANDRO'?", "a": "Uma curva bem fechada de um rio.", "termo": "meandro", "categoria": "natureza", "dificuldade": "difícil", "origem": "nova", "estilo_resposta": "curta"},
+            {"id": "q105", "q": "O que é um 'ESTUÁRIO'?", "a": "É a foz larga de um rio, onde a água doce se mistura com a água salgada do mar ao ritmo das marés. Essa mistura cria um ambiente especial, nem totalmente rio, nem totalmente mar.", "termo": "estuário", "categoria": "natureza", "dificuldade": "difícil", "origem": "nova", "estilo_resposta": "longa"},
+            {"id": "q106", "q": "O que é um 'FIORDE'?", "a": "Um fiorde é um vale estreito e profundo escavado por geleiras e depois inundado pelo mar. Eles são típicos da Noruega, com paredões altos dos dois lados. A água salgada entra pelo vale como um braço comprido de oceano.", "termo": "fiorde", "categoria": "natureza", "dificuldade": "média", "origem": "nova", "estilo_resposta": "longa"},
+            {"id": "q107", "q": "O que é um 'GÊISER'?", "a": "Fonte termal que lança jatos de água quente e vapor.", "termo": "gêiser", "categoria": "natureza", "dificuldade": "média", "origem": "nova", "estilo_resposta": "curta"},
+            {"id": "q108", "q": "O que é o 'SOLSTÍCIO'?", "a": "Quando o dia é o mais longo ou o mais curto do ano.", "termo": "solstício", "categoria": "natureza", "dificuldade": "média", "origem": "nova", "estilo_resposta": "curta"},
+            {"id": "q109", "q": "O que é o 'EQUINÓCIO'?", "a": "Quando dia e noite duram quase o mesmo tempo.", "termo": "equinócio", "categoria": "natureza", "dificuldade": "média", "origem": "nova", "estilo_resposta": "curta"},
+            {"id": "q111", "q": "Qual é o menor osso do corpo humano?", "a": "O estribo, um ossinho do ouvido médio do tamanho aproximado de um grão de arroz.", "termo": "estribo", "categoria": "corpo humano", "dificuldade": "média", "origem": "nova", "estilo_resposta": "media"},
+            {"id": "q113", "q": "O que é a 'CÓCLEA'?", "a": "É a estrutura em forma de caracol dentro do ouvido que transforma vibrações sonoras em sinais para o cérebro.", "termo": "cóclea", "categoria": "corpo humano", "dificuldade": "difícil", "origem": "nova", "estilo_resposta": "media"},
+            {"id": "q114", "q": "O que é a 'ÚVULA'?", "a": "A 'campainha' pendurada no fundo da garganta.", "termo": "úvula", "categoria": "corpo humano", "dificuldade": "média", "origem": "nova", "estilo_resposta": "curta"},
+            {"id": "q115", "q": "Para que serve a 'EPIGLOTE'?", "a": "Fecha a traqueia ao engolir, protegendo o pulmão.", "termo": "epiglote", "categoria": "corpo humano", "dificuldade": "difícil", "origem": "nova", "estilo_resposta": "curta"},
+            {"id": "q116", "q": "O que são os 'ALVÉOLOS' dos pulmões?", "a": "São saquinhos de ar minúsculos no fundo dos pulmões, onde acontece a troca de gases. O oxigênio que respiramos passa deles para o sangue, e o gás carbônico faz o caminho contrário para ser expirado. São milhões deles, o que aumenta muito a área de troca.", "termo": "alvéolos", "categoria": "corpo humano", "dificuldade": "média", "origem": "nova", "estilo_resposta": "longa"},
+            {"id": "q117", "q": "O que é o 'DIAFRAGMA'?", "a": "É o músculo em forma de cúpula abaixo dos pulmões que comanda a respiração, subindo e descendo a cada fôlego. Quando ele se contrai de repente e sem querer, o resultado é o famoso soluço.", "termo": "diafragma", "categoria": "corpo humano", "dificuldade": "média", "origem": "nova", "estilo_resposta": "longa"},
+            {"id": "q118", "q": "Qual hormônio importante o 'PÂNCREAS' produz?", "a": "Produz a insulina, que controla o açúcar no sangue, e também sucos que ajudam na digestão dos alimentos.", "termo": "pâncreas", "categoria": "corpo humano", "dificuldade": "média", "origem": "nova", "estilo_resposta": "media"},
+            {"id": "q119", "q": "Para que serve o 'BAÇO'?", "a": "Filtra o sangue, reaproveita as células velhas e ajuda o corpo a se defender de infecções.", "termo": "baço", "categoria": "corpo humano", "dificuldade": "difícil", "origem": "nova", "estilo_resposta": "media"},
+            {"id": "q120", "q": "O que é a 'PATELA'?", "a": "É o osso redondinho que fica na frente do joelho, antigamente chamado de rótula. Ele protege a articulação e ajuda a perna a esticar com mais força, funcionando como uma polia para o músculo da coxa.", "termo": "patela", "categoria": "corpo humano", "dificuldade": "média", "origem": "nova", "estilo_resposta": "longa"},
+            {"id": "q122", "q": "O que é a 'ESCÁPULA'?", "a": "O osso chato e triangular das costas, a omoplata.", "termo": "escápula", "categoria": "corpo humano", "dificuldade": "média", "origem": "nova", "estilo_resposta": "curta"},
+            {"id": "q123", "q": "O que são as 'FALANGES'?", "a": "São os ossinhos que formam os dedos das mãos e também os dedos dos pés.", "termo": "falanges", "categoria": "corpo humano", "dificuldade": "difícil", "origem": "nova", "estilo_resposta": "media"},
+            {"id": "q125", "q": "O que é a 'PILOEREÇÃO'?", "a": "O arrepio que levanta os pelos do corpo.", "termo": "piloereção", "categoria": "corpo humano", "dificuldade": "difícil", "origem": "nova", "estilo_resposta": "curta"},
+            {"id": "q126", "q": "O que é uma 'LAMPARINA'?", "a": "Era uma pequena lâmpada antiga, com pavio embebido em óleo ou querosene, usada antes da luz elétrica.", "termo": "lamparina", "categoria": "objetos e invenções", "dificuldade": "média", "origem": "nova", "estilo_resposta": "media"},
+            {"id": "q128", "q": "O que é um 'ALMOFARIZ'?", "a": "Recipiente pesado para triturar com um pilãozinho.", "termo": "almofariz", "categoria": "objetos e invenções", "dificuldade": "difícil", "origem": "nova", "estilo_resposta": "curta"},
+            {"id": "q129", "q": "O que é uma 'AZENHA'?", "a": "É um moinho movido pela força da água, com uma grande roda que o rio ou ribeirão faz girar. Esse movimento tocava as pedras que moíam grãos e viravam farinha. Antes da eletricidade, azenhas eram essenciais nas aldeias à beira de rios.", "termo": "azenha", "categoria": "objetos e invenções", "dificuldade": "difícil", "origem": "nova", "estilo_resposta": "longa"},
+            {"id": "q130", "q": "Além de parente, o que é uma 'NORA'?", "a": "Um engenho com grande roda de baldes que tira água de poços e rios para regar plantações.", "termo": "nora", "categoria": "objetos e invenções", "dificuldade": "difícil", "origem": "nova", "estilo_resposta": "media"},
+            {"id": "q131", "q": "Para que serve a 'BIRUTA' de um aeroporto?", "a": "É um cone de tecido que indica aos pilotos a direção e a força do vento na pista do aeroporto.", "termo": "biruta", "categoria": "objetos e invenções", "dificuldade": "média", "origem": "nova", "estilo_resposta": "media"},
+            {"id": "q133", "q": "O que é uma 'CLEPSIDRA'?", "a": "Relógio antigo que media o tempo pelo fluxo da água.", "termo": "clepsidra", "categoria": "objetos e invenções", "dificuldade": "difícil", "origem": "nova", "estilo_resposta": "curta"},
+            {"id": "q134", "q": "Para que servia o 'ASTROLÁBIO'?", "a": "Media a altura do Sol e das estrelas para se orientar.", "termo": "astrolábio", "categoria": "objetos e invenções", "dificuldade": "difícil", "origem": "nova", "estilo_resposta": "curta"},
+            {"id": "q135", "q": "Para que serve um 'SEXTANTE'?", "a": "Serve para medir o ângulo entre um astro, como o Sol ou uma estrela, e o horizonte. Com essa medida e alguns cálculos, os navegadores descobriam a posição do navio no mar. Foi instrumento indispensável antes do GPS.", "termo": "sextante", "categoria": "objetos e invenções", "dificuldade": "difícil", "origem": "nova", "estilo_resposta": "longa"},
+            {"id": "q137", "q": "O que foi o 'FONÓGRAFO'?", "a": "Foi o primeiro aparelho capaz de gravar e reproduzir sons, inventado por Thomas Edison em 1877. Ele registrava a voz num cilindro giratório, que depois podia ser tocado para ouvir a gravação de volta.", "termo": "fonógrafo", "categoria": "objetos e invenções", "dificuldade": "média", "origem": "nova", "estilo_resposta": "longa"},
+            {"id": "q138", "q": "O que é um 'GRAMOFONE'?", "a": "Era um aparelho antigo que tocava discos girados por manivela e amplificava o som por uma grande corneta.", "termo": "gramofone", "categoria": "objetos e invenções", "dificuldade": "média", "origem": "nova", "estilo_resposta": "media"},
+            {"id": "q139", "q": "O que era um 'MIMEÓGRAFO'?", "a": "Era uma máquina de fazer cópias com um estêncil e tinta, muito usada nas escolas antes das fotocopiadoras. As cópias saíam uma a uma, girando a manivela, bem antes da era da fotocopiadora.", "termo": "mimeógrafo", "categoria": "objetos e invenções", "dificuldade": "difícil", "origem": "nova", "estilo_resposta": "longa"},
+            {"id": "q140", "q": "O que é um 'DAGUERREÓTIPO'?", "a": "Fotografia antiga numa placa de cobre prateada.", "termo": "daguerreótipo", "categoria": "objetos e invenções", "dificuldade": "difícil", "origem": "nova", "estilo_resposta": "curta"},
+            {"id": "q141", "q": "O que era o 'VELOCÍPEDE'?", "a": "Uma bicicleta antiga de roda dianteira enorme e traseira bem pequena, difícil de subir e equilibrar.", "termo": "velocípede", "categoria": "objetos e invenções", "dificuldade": "média", "origem": "nova", "estilo_resposta": "media"},
+            {"id": "q143", "q": "Como funciona o 'SONAR'?", "a": "Ele emite pulsos de som debaixo d'água e escuta o eco que volta dos objetos. Medindo o tempo dessa ida e volta, dá para calcular a distância de submarinos, cardumes ou do fundo do mar.", "termo": "sonar", "categoria": "objetos e invenções", "dificuldade": "média", "origem": "nova", "estilo_resposta": "longa"},
+            {"id": "q144", "q": "Como funciona o 'RADAR'?", "a": "Ele envia ondas de rádio e capta o reflexo delas para detectar aviões, navios e nuvens de chuva à distância.", "termo": "radar", "categoria": "objetos e invenções", "dificuldade": "média", "origem": "nova", "estilo_resposta": "media"},
+            {"id": "q145", "q": "O que é um 'ÁBACO'?", "a": "Instrumento antigo de calcular com contas em varetas.", "termo": "ábaco", "categoria": "objetos e invenções", "dificuldade": "média", "origem": "nova", "estilo_resposta": "curta"},
+            {"id": "q146", "q": "O que faz um 'ALFARRABISTA'?", "a": "Compra e vende livros antigos e usados.", "termo": "alfarrabista", "categoria": "profissões", "dificuldade": "difícil", "origem": "nova", "estilo_resposta": "curta"},
+            {"id": "q147", "q": "O que fazia um 'ALMOCREVE'?", "a": "Conduzia animais de carga, como mulas e burros, transportando mercadorias de um lugar para outro. Era uma profissão essencial quando as estradas eram ruins e quase tudo viajava no lombo dos animais. O almocreve cuidava da tropa durante todo o caminho.", "termo": "almocreve", "categoria": "profissões", "dificuldade": "difícil", "origem": "nova", "estilo_resposta": "longa"},
+            {"id": "q149", "q": "O que faz um 'SERINGUEIRO'?", "a": "Extrai látex das seringueiras, matéria-prima da borracha.", "termo": "seringueiro", "categoria": "profissões", "dificuldade": "média", "origem": "nova", "estilo_resposta": "curta"},
+            {"id": "q150", "q": "O que faz um 'OURIVES'?", "a": "Ele trabalha com ouro e outros metais preciosos, criando, ajustando e consertando joias e peças finas.", "termo": "ourives", "categoria": "profissões", "dificuldade": "média", "origem": "nova", "estilo_resposta": "media"},
+            {"id": "q151", "q": "O que faz um 'LAPIDÁRIO'?", "a": "Corta e dá polimento a pedras preciosas.", "termo": "lapidário", "categoria": "profissões", "dificuldade": "difícil", "origem": "nova", "estilo_resposta": "curta"},
+            {"id": "q152", "q": "O que faz um 'SELEIRO'?", "a": "Fabrica e conserta selas, arreios e outros artigos de couro usados em cavalos e na lida do campo.", "termo": "seleiro", "categoria": "profissões", "dificuldade": "difícil", "origem": "nova", "estilo_resposta": "media"},
+            {"id": "q153", "q": "O que faz um 'TANOEIRO'?", "a": "Fabrica e conserta barris e tonéis de madeira.", "termo": "tanoeiro", "categoria": "profissões", "dificuldade": "difícil", "origem": "nova", "estilo_resposta": "curta"},
+            {"id": "q154", "q": "O que faz uma 'RENDEIRA'?", "a": "Tece rendas à mão, como a de bilro, cruzando fios com pequenos fusos de madeira.", "termo": "rendeira", "categoria": "profissões", "dificuldade": "média", "origem": "nova", "estilo_resposta": "media"},
+            {"id": "q155", "q": "O que faz um 'OLEIRO'?", "a": "Ele modela objetos de barro, como potes e telhas, geralmente num torno, e depois os coze em um forno.", "termo": "oleiro", "categoria": "profissões", "dificuldade": "média", "origem": "nova", "estilo_resposta": "media"},
+            {"id": "q157", "q": "O que faz um 'LUTHIER'?", "a": "Constrói e conserta instrumentos de corda, como violinos, violões, violas e violoncelos.", "termo": "luthier", "categoria": "profissões", "dificuldade": "difícil", "origem": "nova", "estilo_resposta": "media"},
+            {"id": "q158", "q": "O que fazia um 'FAROLEIRO'?", "a": "Cuidava do farol: mantinha a luz acesa e o equipamento em ordem para orientar os navios durante a noite.", "termo": "faroleiro", "categoria": "profissões", "dificuldade": "média", "origem": "nova", "estilo_resposta": "media"},
+            {"id": "q159", "q": "O que é um 'MASCATE'?", "a": "Um vendedor ambulante que percorria ruas e povoados oferecendo mercadorias de porta em porta.", "termo": "mascate", "categoria": "profissões", "dificuldade": "média", "origem": "nova", "estilo_resposta": "media"},
+            {"id": "q160", "q": "O que faz um 'CARTÓGRAFO'?", "a": "Desenha e produz mapas, representando lugares, fronteiras, caminhos e distâncias.", "termo": "cartógrafo", "categoria": "profissões", "dificuldade": "média", "origem": "nova", "estilo_resposta": "media"},
+            {"id": "q161", "q": "Para que serve um 'METRÔNIMO'?", "a": "O metrônomo marca o andamento da música com batidas regulares, como um relógio para o ritmo. Ele ajuda o músico a estudar sem acelerar nem arrastar o tempo. Dá para ajustar a velocidade conforme a peça pede.", "termo": "metrônomo", "categoria": "música e arte", "dificuldade": "média", "origem": "nova", "estilo_resposta": "longa"},
+            {"id": "q162", "q": "Para que serve um 'DIAPASÃO'?", "a": "É um garfo de metal que vibra numa nota pura e serve de referência para afinar instrumentos.", "termo": "diapasão", "categoria": "música e arte", "dificuldade": "difícil", "origem": "nova", "estilo_resposta": "media"},
+            {"id": "q163", "q": "O que é um 'ARPEJO'?", "a": "Notas de um acorde tocadas uma após a outra.", "termo": "arpejo", "categoria": "música e arte", "dificuldade": "difícil", "origem": "nova", "estilo_resposta": "curta"},
+            {"id": "q164", "q": "O que significa tocar em 'STACCATO'?", "a": "Tocar notas curtas e separadas umas das outras.", "termo": "staccato", "categoria": "música e arte", "dificuldade": "difícil", "origem": "nova", "estilo_resposta": "curta"},
+            {"id": "q165", "q": "O que é o 'PIZZICATO'?", "a": "Beliscar as cordas com os dedos, em vez de usar o arco.", "termo": "pizzicato", "categoria": "música e arte", "dificuldade": "difícil", "origem": "nova", "estilo_resposta": "curta"},
+            {"id": "q166", "q": "O que é um 'GLISSANDO'?", "a": "Deslizar rápido de uma nota a outra.", "termo": "glissando", "categoria": "música e arte", "dificuldade": "difícil", "origem": "nova", "estilo_resposta": "curta"},
+            {"id": "q167", "q": "O que é o 'VIBRATO' na música?", "a": "É uma pequena oscilação da altura da nota, para cima e para baixo, repetida várias vezes por segundo. Esse balanço dá calor, brilho e expressão ao som de vozes e de instrumentos como o violino.", "termo": "vibrato", "categoria": "música e arte", "dificuldade": "média", "origem": "nova", "estilo_resposta": "longa"},
+            {"id": "q168", "q": "O que é uma 'RABECA'?", "a": "Um instrumento de cordas parecido com o violino, muito presente na música tradicional do Nordeste.", "termo": "rabeca", "categoria": "música e arte", "dificuldade": "difícil", "origem": "nova", "estilo_resposta": "media"},
+            {"id": "q169", "q": "O que é um 'PÍFANO'?", "a": "Uma flautinha rústica de madeira ou bambu do Nordeste.", "termo": "pífano", "categoria": "música e arte", "dificuldade": "difícil", "origem": "nova", "estilo_resposta": "curta"},
+            {"id": "q170", "q": "O que é a 'ZABUMBA'?", "a": "Um tambor grande e grave que marca o ritmo do forró, ao lado da sanfona e do triângulo.", "termo": "zabumba", "categoria": "música e arte", "dificuldade": "média", "origem": "nova", "estilo_resposta": "media"},
+            {"id": "q171", "q": "Qual é a curiosidade do 'THEREMIN'?", "a": "É um instrumento eletrônico tocado sem encostar: as mãos se movem perto de duas antenas e controlam o som.", "termo": "theremin", "categoria": "música e arte", "dificuldade": "difícil", "origem": "nova", "estilo_resposta": "media"},
+            {"id": "q172", "q": "O que é um 'AFRESCO'?", "a": "É uma pintura feita sobre o reboco ainda fresco da parede, para a tinta secar junto com ele e durar séculos.", "termo": "afresco", "categoria": "música e arte", "dificuldade": "difícil", "origem": "nova", "estilo_resposta": "media"},
+            {"id": "q173", "q": "O que é uma 'XILOGRAVURA'?", "a": "É uma imagem gravada numa placa de madeira entalhada. Depois de entintar a placa, ela é prensada no papel e a figura aparece impressa. Ficou famosa nas capas dos cordéis nordestinos, com traços fortes em preto e branco.", "termo": "xilogravura", "categoria": "música e arte", "dificuldade": "difícil", "origem": "nova", "estilo_resposta": "longa"},
+            {"id": "q176", "q": "O que é um 'ARQUIPÉLAGO'?", "a": "Um conjunto de ilhas próximas umas das outras.", "termo": "arquipélago", "categoria": "geografia", "dificuldade": "média", "origem": "nova", "estilo_resposta": "curta"},
+            {"id": "q178", "q": "O que é um 'ISTMO'?", "a": "Faixa estreita de terra que liga duas áreas maiores.", "termo": "istmo", "categoria": "geografia", "dificuldade": "difícil", "origem": "nova", "estilo_resposta": "curta"},
+            {"id": "q179", "q": "O que é um 'ESTREITO' na geografia?", "a": "Um estreito é uma passagem estreita de água que liga dois mares ou oceanos. O de Gibraltar, por exemplo, conecta o Atlântico ao Mediterrâneo. Por serem passagens apertadas, muitos estreitos são rotas importantes para navios.", "termo": "estreito", "categoria": "geografia", "dificuldade": "média", "origem": "nova", "estilo_resposta": "longa"},
+            {"id": "q180", "q": "O que é um 'ATOL'?", "a": "Ilha de corais em forma de anel, com lagoa no meio.", "termo": "atol", "categoria": "geografia", "dificuldade": "difícil", "origem": "nova", "estilo_resposta": "curta"},
+            {"id": "q181", "q": "O que é o 'ANTÍPODA' de um lugar?", "a": "O ponto exatamente oposto do outro lado da Terra; o do Brasil fica no Pacífico, perto do Japão.", "termo": "antípoda", "categoria": "geografia", "dificuldade": "difícil", "origem": "nova", "estilo_resposta": "media"},
+            {"id": "q182", "q": "O que é um 'MERIDIANO'?", "a": "É uma linha imaginária que liga o Polo Norte ao Polo Sul, passando pela superfície da Terra. Os meridianos servem para medir a longitude de um lugar e definir os fusos horários. O mais famoso é o de Greenwich, o marco zero dos horários do mundo.", "termo": "meridiano", "categoria": "geografia", "dificuldade": "média", "origem": "nova", "estilo_resposta": "longa"},
+            {"id": "q183", "q": "O que são os 'TRÓPICOS' de Câncer e de Capricórnio?", "a": "Linhas imaginárias ao redor da Terra que marcam onde o Sol pode ficar bem a pino ao meio-dia.", "termo": "trópico", "categoria": "geografia", "dificuldade": "média", "origem": "nova", "estilo_resposta": "media"},
+            {"id": "q184", "q": "O que é um 'TEPUI'?", "a": "Montanha de topo plano, como o Roraima.", "termo": "tepui", "categoria": "geografia", "dificuldade": "difícil", "origem": "nova", "estilo_resposta": "curta"},
+            {"id": "q185", "q": "O que é uma 'CHAPADA'?", "a": "É uma área elevada e de topo plano, cercada por bordas íngremes, como um enorme platô natural. Exemplos famosos no Brasil são a Chapada Diamantina, na Bahia, e a Chapada dos Veadeiros, em Goiás.", "termo": "chapada", "categoria": "geografia", "dificuldade": "média", "origem": "nova", "estilo_resposta": "longa"},
+            {"id": "q186", "q": "O que é o 'DELTA' de um rio?", "a": "É a foz em que o rio se divide em vários canais e deposita sedimentos, formando uma área em forma de leque.", "termo": "delta", "categoria": "geografia", "dificuldade": "média", "origem": "nova", "estilo_resposta": "media"},
+            {"id": "q187", "q": "Qual é o lago mais profundo do mundo?", "a": "O Lago Baikal, na Sibéria, Rússia.", "termo": "Lago Baikal", "categoria": "geografia", "dificuldade": "difícil", "origem": "nova", "estilo_resposta": "curta"},
+            {"id": "q188", "q": "Por que o 'MAR MORTO' tem esse nome?", "a": "Porque a água é tão salgada que quase nada vive nela — e as pessoas flutuam sem esforço.", "termo": "Mar Morto", "categoria": "geografia", "dificuldade": "média", "origem": "nova", "estilo_resposta": "media"},
+            {"id": "q189", "q": "Para que serve o 'CANAL DO PANAMÁ'?", "a": "Ligar Atlântico e Pacífico para navios.", "termo": "Canal do Panamá", "categoria": "geografia", "dificuldade": "média", "origem": "nova", "estilo_resposta": "curta"},
+            {"id": "q190", "q": "Pelo que a 'ILHA DE PÁSCOA' é famosa?", "a": "Pelas estátuas gigantes de pedra chamadas moais, esculpidas séculos atrás pelos habitantes da ilha. Muitas têm vários metros de altura e ficam alinhadas sobre plataformas, olhando para o interior da ilha.", "termo": "Ilha de Páscoa", "categoria": "geografia", "dificuldade": "média", "origem": "nova", "estilo_resposta": "longa"},
+            {"id": "q191", "q": "O que significa 'BALBÚRDIA'?", "a": "Uma confusão barulhenta: muita gente falando, rindo e se mexendo ao mesmo tempo, numa bagunça só.", "termo": "balbúrdia", "categoria": "palavras", "dificuldade": "média", "origem": "nova", "estilo_resposta": "media"},
+            {"id": "q192", "q": "O que é um 'BASBAQUE'?", "a": "Pessoa boba e ingênua, de boca aberta com tudo.", "termo": "basbaque", "categoria": "palavras", "dificuldade": "difícil", "origem": "nova", "estilo_resposta": "curta"},
+            {"id": "q193", "q": "O que significa 'BAZÓFIA'?", "a": "Fanfarronice: o hábito de se gabar de qualidades e feitos exagerados ou inventados.", "termo": "bazófia", "categoria": "palavras", "dificuldade": "difícil", "origem": "nova", "estilo_resposta": "media"},
+            {"id": "q194", "q": "O que é um 'CACARECO'?", "a": "Objeto velho e sem valor guardado.", "termo": "cacareco", "categoria": "palavras", "dificuldade": "média", "origem": "nova", "estilo_resposta": "curta"},
+            {"id": "q195", "q": "O que é uma 'CARANTONHA'?", "a": "Uma cara feia, careta de raiva ou mau humor.", "termo": "carantonha", "categoria": "palavras", "dificuldade": "difícil", "origem": "nova", "estilo_resposta": "curta"},
+            {"id": "q196", "q": "O que significa 'DESPAUTÉRIO'?", "a": "Um disparate sem pé nem cabeça: algo absurdo dito ou feito sem nenhum sentido, que deixa todo mundo boquiaberto.", "termo": "despautério", "categoria": "palavras", "dificuldade": "difícil", "origem": "nova", "estilo_resposta": "media"},
+            {"id": "q197", "q": "O que significa 'ESPALHAFATO'?", "a": "Exagero e barulho para chamar atenção, como fazer um escândalo por pouca coisa.", "termo": "espalhafato", "categoria": "palavras", "dificuldade": "média", "origem": "nova", "estilo_resposta": "media"},
+            {"id": "q198", "q": "O que significa 'ESTAPAFÚRDIO'?", "a": "Algo absurdo, esquisito e totalmente fora de propósito. É a palavra perfeita para uma ideia tão sem sentido que a gente ouve, pisca duas vezes e pergunta: 'como assim?'.", "termo": "estapafúrdio", "categoria": "palavras", "dificuldade": "média", "origem": "nova", "estilo_resposta": "longa"},
+            {"id": "q199", "q": "O que significa 'FARFALHAR'?", "a": "É fazer o ruído leve e seco de folhas, papéis ou tecidos se mexendo, como um sussurro áspero.", "termo": "farfalhar", "categoria": "palavras", "dificuldade": "difícil", "origem": "nova", "estilo_resposta": "media"},
+            {"id": "q200", "q": "O que significa 'FUZUÊ'?", "a": "Confusão e bagunça, com agitação e barulho.", "termo": "fuzuê", "categoria": "palavras", "dificuldade": "fácil", "origem": "nova", "estilo_resposta": "curta"},
+            {"id": "q201", "q": "O que significa 'GALHOFA'?", "a": "Brincadeira e zombaria bem-humorada.", "termo": "galhofa", "categoria": "palavras", "dificuldade": "média", "origem": "nova", "estilo_resposta": "curta"},
+            {"id": "q202", "q": "O que é uma 'GIRÂNDOLA'?", "a": "É uma roda de fogos de artifício que gira soltando faíscas coloridas para todos os lados. Presa a um poste ou estrutura, ela desenha um círculo de luz no ar enquanto queima. É atração clássica de festas populares.", "termo": "girândola", "categoria": "palavras", "dificuldade": "difícil", "origem": "nova", "estilo_resposta": "longa"},
+            {"id": "q203", "q": "O que é uma 'LENGALENGA'?", "a": "Uma conversa longa, repetitiva e cansativa, que se arrasta sem chegar a lugar nenhum.", "termo": "lengalenga", "categoria": "palavras", "dificuldade": "difícil", "origem": "nova", "estilo_resposta": "media"},
+            {"id": "q204", "q": "O que significa 'LOROTA'?", "a": "É mentira ou conversa fiada, inventada para enganar, impressionar ou simplesmente enrolar alguém.", "termo": "lorota", "categoria": "palavras", "dificuldade": "fácil", "origem": "nova", "estilo_resposta": "media"},
+            {"id": "q205", "q": "O que significa 'PACHORRENTO'?", "a": "Significa muito lento e sem pressa nenhuma, do tipo que faz tudo com uma calma exagerada. É aquela pessoa pachorrenta que não se apressa nem quando todo mundo já está esperando na porta.", "termo": "pachorrento", "categoria": "palavras", "dificuldade": "difícil", "origem": "nova", "estilo_resposta": "longa"},
+            {"id": "q206", "q": "O que significa 'PATRANHA'?", "a": "Mentira bem contada para enganar alguém.", "termo": "patranha", "categoria": "palavras", "dificuldade": "difícil", "origem": "nova", "estilo_resposta": "curta"},
+            {"id": "q207", "q": "O que é 'QUINQUILHARIA'?", "a": "É um monte de objetos miúdos e de pouco valor, como bijuterias, miudezas e bugigangas. A palavra também nomeia a lojinha ou o vendedor desse tipo de mercadoria barata. Quem revira uma gaveta de quinquilharias sempre acha algo esquecido.", "termo": "quinquilharia", "categoria": "palavras", "dificuldade": "difícil", "origem": "nova", "estilo_resposta": "longa"},
+            {"id": "q208", "q": "O que significa 'REFESTELAR-SE'?", "a": "Acomodar-se bem confortável, espalhando-se numa poltrona ou rede para descansar sem pressa.", "termo": "refestelar-se", "categoria": "palavras", "dificuldade": "difícil", "origem": "nova", "estilo_resposta": "media"},
+            {"id": "q209", "q": "O que significa 'REGABOFE'?", "a": "Festa animada com muita comida e bebida.", "termo": "regabofe", "categoria": "palavras", "dificuldade": "difícil", "origem": "nova", "estilo_resposta": "curta"},
+            {"id": "q210", "q": "O que significa 'ZARAGATA'?", "a": "É uma briga confusa, com tumulto, pancadaria e uma grande desordem para todo lado.", "termo": "zaragata", "categoria": "palavras", "dificuldade": "difícil", "origem": "nova", "estilo_resposta": "media"},
+            {"id": "q211", "q": "O que é uma 'LULA-VAMPIRA'?", "a": "Molusco das profundezas, com capa entre os tentáculos.", "termo": "lula-vampira", "categoria": "animais", "dificuldade": "difícil", "origem": "nova", "estilo_resposta": "curta"},
+            {"id": "q212", "q": "O que é um 'RATO-TOUPEIRA-PELADO'?", "a": "É um roedor quase sem pelos que vive em colônias subterrâneas na África. Ele quase não sente certos tipos de dor e vive muito mais que outros roedores do seu tamanho, podendo passar dos 30 anos. Por isso, é muito estudado pelos cientistas.", "termo": "rato-toupeira-pelado", "categoria": "animais", "dificuldade": "difícil", "origem": "nova", "estilo_resposta": "longa"},
+            {"id": "q213", "q": "Por que o 'PEIXE-ARQUEIRO' tem esse nome?", "a": "Porque cospe jatos de água com mira certeira para derrubar insetos pousados acima da água.", "termo": "peixe-arqueiro", "categoria": "animais", "dificuldade": "média", "origem": "nova", "estilo_resposta": "media"},
+            {"id": "q214", "q": "O que é uma 'FORMIGA-PANDA'?", "a": "Vespa sem asas, peluda, de picada dolorosa.", "termo": "formiga-panda", "categoria": "animais", "dificuldade": "difícil", "origem": "nova", "estilo_resposta": "curta"},
+            {"id": "q215", "q": "O que faz a 'TOUPEIRA-NARIZ-DE-ESTRELA'?", "a": "Ela tem 22 tentáculos rosados ao redor do nariz, supersensíveis, para apalpar e farejar comida no escuro.", "termo": "toupeira-nariz-de-estrela", "categoria": "animais", "dificuldade": "difícil", "origem": "nova", "estilo_resposta": "media"},
+            {"id": "q216", "q": "O que é o 'FOGO-FÁTUO'?", "a": "Uma luz azulada sobre pântanos, atribuída a gases da matéria orgânica em decomposição que se inflamam no ar.", "termo": "fogo-fátuo", "categoria": "natureza", "dificuldade": "difícil", "origem": "nova", "estilo_resposta": "media"},
+            {"id": "q217", "q": "O que é uma 'NUVEM MAMMATUS'?", "a": "Nuvem com bolsas arredondadas penduradas na base.", "termo": "nuvem mammatus", "categoria": "natureza", "dificuldade": "difícil", "origem": "nova", "estilo_resposta": "curta"},
+            {"id": "q218", "q": "O que é o 'ESPECTRO DE BROCKEN'?", "a": "A sombra ampliada de uma pessoa projetada sobre nuvens ou névoa, cercada por um halo colorido, vista do alto de montanhas.", "termo": "espectro de Brocken", "categoria": "natureza", "dificuldade": "difícil", "origem": "nova", "estilo_resposta": "media"},
+            {"id": "q219", "q": "Por que algumas praias têm 'AREIA CANTANTE'?", "a": "Em algumas praias, os grãos de areia secos e de tamanho parecido rangem uns contra os outros quando são pisados. Esse atrito produz um som que lembra um assobio ou até um latido curto. Se a areia estiver molhada, o efeito costuma desaparecer.", "termo": "areia cantante", "categoria": "natureza", "dificuldade": "média", "origem": "nova", "estilo_resposta": "longa"},
+            {"id": "q220", "q": "O que é um 'LAGO ROSA', como o da Austrália?", "a": "Lago de água rosa, tingida por algas e bactérias.", "termo": "lago rosa", "categoria": "natureza", "dificuldade": "média", "origem": "nova", "estilo_resposta": "curta"},
+            {"id": "q221", "q": "O que é o 'HUITLACOCHE', iguaria mexicana?", "a": "Fungo comestível que cresce nas espigas de milho.", "termo": "huitlacoche", "categoria": "comidas", "dificuldade": "difícil", "origem": "nova", "estilo_resposta": "curta"},
+            {"id": "q222", "q": "O que é o 'SURSTRÖMMING'?", "a": "Arenque fermentado sueco, um dos mais fedidos do mundo.", "termo": "surströmming", "categoria": "comidas", "dificuldade": "difícil", "origem": "nova", "estilo_resposta": "curta"},
+            {"id": "q223", "q": "O que é o 'CASU MARZU', queijo da Sardenha?", "a": "Queijo sardo com larvas vivas de mosca; venda proibida.", "termo": "casu marzu", "categoria": "comidas", "dificuldade": "difícil", "origem": "nova", "estilo_resposta": "curta"},
+            {"id": "q224", "q": "O que é o 'FUGU', prato japonês?", "a": "O fugu é o baiacu preparado como prato japonês por chefs treinados e licenciados. Isso é necessário porque partes do peixe contêm uma toxina capaz de matar. O preparo correto separa as partes perigosas e serve só a carne segura.", "termo": "fugu", "categoria": "comidas", "dificuldade": "média", "origem": "nova", "estilo_resposta": "longa"},
+            {"id": "q225", "q": "O que é o 'KOPI LUWAK'?", "a": "É um café feito com grãos que passaram pelo sistema digestivo da civeta e foram recolhidos nas fezes dela.", "termo": "kopi luwak", "categoria": "comidas", "dificuldade": "difícil", "origem": "nova", "estilo_resposta": "media"},
+            {"id": "q226", "q": "O que é o 'HÁKARL', comida islandesa?", "a": "Tubarão fermentado e seco, de cheiro fortíssimo.", "termo": "hákarl", "categoria": "comidas", "dificuldade": "difícil", "origem": "nova", "estilo_resposta": "curta"},
+            {"id": "q227", "q": "O que é o 'OVO CENTENÁRIO' chinês?", "a": "Ovo preservado em mistura alcalina, com clara em gel marrom.", "termo": "ovo centenário", "categoria": "comidas", "dificuldade": "difícil", "origem": "nova", "estilo_resposta": "curta"},
+            {"id": "q228", "q": "O que é o 'NATTO'?", "a": "É soja fermentada japonesa, pegajosa, com fios que esticam entre os grãos e um cheiro bem forte. Apesar da fama de comida desafiadora para estrangeiros, é um clássico do café da manhã no Japão.", "termo": "natto", "categoria": "comidas", "dificuldade": "difícil", "origem": "nova", "estilo_resposta": "longa"},
+            {"id": "q229", "q": "O que é a 'FÓVEA' do olho?", "a": "A fóvea é o pontinho no centro da retina onde a visão é mais nítida e detalhada. É com ela que lemos letras pequenas e reconhecemos rostos. Ao redor dela, a visão perde detalhe, embora continue enxergando o ambiente.", "termo": "fóvea", "categoria": "corpo humano", "dificuldade": "difícil", "origem": "nova", "estilo_resposta": "longa"},
+            {"id": "q230", "q": "Para que serve o 'NERVO VAGO'?", "a": "Liga o cérebro a órgãos, controlando coração e digestão.", "termo": "nervo vago", "categoria": "corpo humano", "dificuldade": "média", "origem": "nova", "estilo_resposta": "curta"},
+            {"id": "q231", "q": "Qual é o músculo mais forte do corpo humano em relação ao tamanho?", "a": "O masseter, músculo da mandíbula usado para mastigar, que exerce uma força enorme para o seu tamanho.", "termo": "masseter", "categoria": "corpo humano", "dificuldade": "média", "origem": "nova", "estilo_resposta": "media"},
+            {"id": "q232", "q": "O que é o 'OSSO HIOIDE'?", "a": "É um ossinho em forma de ferradura que fica no pescoço, logo abaixo da mandíbula. Ele é o único osso do corpo que não se articula diretamente com nenhum outro, ficando suspenso por músculos e ligamentos. Ajuda nos movimentos da língua e ao engolir.", "termo": "osso hioide", "categoria": "corpo humano", "dificuldade": "difícil", "origem": "nova", "estilo_resposta": "longa"},
+            {"id": "q233", "q": "Para que serve um 'PANTÓGRAFO'?", "a": "Instrumento que copia desenhos ampliando ou reduzindo.", "termo": "pantógrafo", "categoria": "objetos e invenções", "dificuldade": "difícil", "origem": "nova", "estilo_resposta": "curta"},
+            {"id": "q234", "q": "O que mede um 'HIGRÔMETRO'?", "a": "A umidade do ar.", "termo": "higrômetro", "categoria": "objetos e invenções", "dificuldade": "média", "origem": "nova", "estilo_resposta": "curta"},
+            {"id": "q235", "q": "Para que serve um 'TEODOLITO'?", "a": "Medir ângulos com precisão em terrenos e obras.", "termo": "teodolito", "categoria": "objetos e invenções", "dificuldade": "difícil", "origem": "nova", "estilo_resposta": "curta"},
+            {"id": "q236", "q": "O que é um 'SISMÓGRAFO'?", "a": "Um aparelho que registra os tremores de terra, desenhando as vibrações do solo em um gráfico.", "termo": "sismógrafo", "categoria": "objetos e invenções", "dificuldade": "média", "origem": "nova", "estilo_resposta": "media"},
+            {"id": "q237", "q": "O que é um 'BORBRIGMO'?", "a": "O ronco da barriga feito por gases no intestino.", "termo": "borborigmo", "categoria": "palavras", "dificuldade": "difícil", "origem": "nova", "estilo_resposta": "curta"},
+            {"id": "q238", "q": "O que significa 'ALVÍSSARAS'?", "a": "É recompensa ou boa notícia: antigamente, era o prêmio dado a quem trazia uma notícia feliz. Hoje a palavra também aparece como exclamação de alegria ao receber uma novidade esperada.", "termo": "alvíssaras", "categoria": "palavras", "dificuldade": "difícil", "origem": "nova", "estilo_resposta": "longa"},
+            {"id": "q239", "q": "O que faz um 'NUMISMATA'?", "a": "O numismata estuda e coleciona moedas e medalhas, principalmente as antigas. Ele observa material, época, inscrições e estado de conservação de cada peça. Assim, uma moedinha pode contar bastante sobre a história de um lugar.", "termo": "numismata", "categoria": "profissões", "dificuldade": "difícil", "origem": "nova", "estilo_resposta": "longa"},
+            {"id": "q240", "q": "O que faz um 'HERPETÓLOGO'?", "a": "Estuda répteis e anfíbios, como cobras, lagartos, tartarugas, sapos e rãs.", "termo": "herpetólogo", "categoria": "profissões", "dificuldade": "difícil", "origem": "nova", "estilo_resposta": "media"},
+            {"id": "q241", "q": "O que é um 'CONTRAFAGOTE'?", "a": "É um instrumento de sopro enorme, o parente maior e mais grave do fagote. O tubo é tão comprido que precisa ser dobrado, e o som sai dos mais baixos da orquestra, um ronco profundo que dá peso às músicas.", "termo": "contrafagote", "categoria": "música e arte", "dificuldade": "difícil", "origem": "nova", "estilo_resposta": "longa"},
+            {"id": "q242", "q": "O que é um 'DIDGERIDOO'?", "a": "Instrumento de sopro aborígene australiano, um tronco oco comprido que produz um zumbido grave e contínuo.", "termo": "didgeridoo", "categoria": "música e arte", "dificuldade": "média", "origem": "nova", "estilo_resposta": "media"},
+            {"id": "q243", "q": "O que é um 'ENCLAVE'?", "a": "Um território cercado completamente por outro país, como Lesoto, dentro da África do Sul.", "termo": "enclave", "categoria": "geografia", "dificuldade": "difícil", "origem": "nova", "estilo_resposta": "media"},
+            {"id": "q244", "q": "Por que Plutão deixou de ser planeta?", "a": "Em 2006, foram criados critérios oficiais: planeta orbita o Sol, é quase redondo e limpou a vizinhança da órbita. Plutão cumpre os dois primeiros, mas divide a região com muitos objetos do Cinturão de Kuiper. Por isso virou planeta-anão; ele não mudou, mudou a definição.", "termo": "Plutão planeta-anão", "categoria": "curiosidades", "dificuldade": "média", "origem": "nova", "estilo_resposta": "longa"},
+            {"id": "q245", "q": "Por que a água desce girando para um lado no ralo no hemisfério sul e para o outro no norte?", "a": "Numa pia comum, isso é quase um mito: o efeito Coriolis, da rotação da Terra, existe, mas é fraco demais para decidir o giro de tão pouca água. Quem manda é o formato da bacia e o movimento que a água já tinha; o efeito só aparece bem em furacões e experimentos enormes e controlados.", "termo": "ralo e efeito Coriolis", "categoria": "curiosidades", "dificuldade": "média", "origem": "nova", "estilo_resposta": "longa"},
+            {"id": "q246", "q": "Por que a Lua parece seguir o carro quando viajamos?", "a": "Porque ela está tão longe que o ângulo em que a vemos quase não muda; postes e árvores passam, e ela parece acompanhar.", "termo": "Lua seguir o carro", "categoria": "curiosidades", "dificuldade": "média", "origem": "nova", "estilo_resposta": "media"},
+            {"id": "q247", "q": "Por que o bocejo é contagioso?", "a": "O cérebro copia o gesto por imitação e empatia.", "termo": "bocejo contagioso", "categoria": "curiosidades", "dificuldade": "média", "origem": "nova", "estilo_resposta": "curta"},
+            {"id": "q248", "q": "Por que a cebola faz chorar?", "a": "Cortar libera um gás que irrita os olhos e faz chorar.", "termo": "cebola faz chorar", "categoria": "curiosidades", "dificuldade": "média", "origem": "nova", "estilo_resposta": "curta"},
+            {"id": "q249", "q": "Por que o gelo flutua na água?", "a": "Ao congelar, a água forma uma estrutura espaçosa e fica menos densa que a líquida; por isso o gelo flutua.", "termo": "gelo flutua", "categoria": "curiosidades", "dificuldade": "média", "origem": "nova", "estilo_resposta": "media"},
+            {"id": "q250", "q": "Por que a pipoca estoura?", "a": "Cada grão de milho guarda um pouquinho de água dentro de uma casca dura. Ao esquentar, a água vira vapor, a pressão sobe até a casca explodir e o amido se expande, endurecendo na hora naquela parte branca e fofa.", "termo": "pipoca estoura", "categoria": "curiosidades", "dificuldade": "média", "origem": "nova", "estilo_resposta": "longa"},
+            {"id": "q251", "q": "Por que a maçã cortada escurece?", "a": "Porque substâncias da fruta reagem com o oxigênio do ar, na chamada oxidação, e formam pigmentos marrons. É por isso que pingar limão ajuda: o ácido atrapalha essa reação e atrasa o escurecimento da polpa.", "termo": "maçã escurece", "categoria": "curiosidades", "dificuldade": "média", "origem": "nova", "estilo_resposta": "longa"},
+            {"id": "q252", "q": "Por que ouvimos o trovão depois de ver o relâmpago?", "a": "A luz viaja muito mais rápido que o som.", "termo": "trovão depois do relâmpago", "categoria": "curiosidades", "dificuldade": "média", "origem": "nova", "estilo_resposta": "curta"},
+            {"id": "q253", "q": "Por que o espelho parece inverter esquerda e direita, mas não cima e baixo?", "a": "Ele inverte frente e trás, não os lados; nosso cérebro lê a imagem como alguém virado para nós.", "termo": "espelho inverte", "categoria": "curiosidades", "dificuldade": "média", "origem": "nova", "estilo_resposta": "media"},
+            {"id": "q254", "q": "Como um navio de aço, tão pesado, consegue flutuar?", "a": "O casco oco desloca muita água; se essa água pesa mais que o navio, ele flutua. É o princípio de Arquimedes.", "termo": "navio de aço flutua", "categoria": "curiosidades", "dificuldade": "média", "origem": "nova", "estilo_resposta": "media"},
+            {"id": "q255", "q": "Por que as bolhas de sabão são redondas?", "a": "A película de água e sabão tenta ocupar a menor área possível, e a esfera guarda o maior volume com a menor superfície.", "termo": "bolha de sabão redonda", "categoria": "curiosidades", "dificuldade": "média", "origem": "nova", "estilo_resposta": "media"},
+            {"id": "q256", "q": "Por que sentimos um formigamento quando o pé 'dorme'?", "a": "A pressão no nervo bagunça os sinais ao cérebro.", "termo": "pé dormindo formigamento", "categoria": "curiosidades", "dificuldade": "média", "origem": "nova", "estilo_resposta": "curta"},
+            {"id": "q257", "q": "Por que a pimenta arde na boca?", "a": "A capsaicina da pimenta engana os receptores de calor e dor da língua, e o cérebro entende que a boca está queimando.", "termo": "pimenta arde", "categoria": "curiosidades", "dificuldade": "média", "origem": "nova", "estilo_resposta": "media"},
+            {"id": "q258", "q": "Por que a bala de menta dá sensação de gelado?", "a": "Porque o mentol ativa na boca os mesmos receptores que detectam frio, os chamados receptores de temperatura. A boca não esfria de verdade: é o cérebro que recebe o sinal de 'gelado' e acredita na sensação.", "termo": "menta gelada", "categoria": "curiosidades", "dificuldade": "média", "origem": "nova", "estilo_resposta": "longa"},
+            {"id": "q259", "q": "Por que o mel praticamente não estraga?", "a": "O mel tem pouquíssima água livre e é naturalmente ácido, ambiente onde bactérias e fungos não se multiplicam. Por isso ele praticamente não estraga quando bem guardado. Potes com milhares de anos, achados em tumbas egípcias, ainda estavam comestíveis.", "termo": "mel não estraga", "categoria": "curiosidades", "dificuldade": "média", "origem": "nova", "estilo_resposta": "longa"},
+            {"id": "q260", "q": "Por que as estrelas piscam?", "a": "O ar da atmosfera em movimento desvia a luz das estrelas, fazendo o brilho variar; os planetas, como disquinhos, piscam bem menos.", "termo": "estrelas piscam", "categoria": "curiosidades", "dificuldade": "média", "origem": "nova", "estilo_resposta": "media"},
+            {"id": "q261", "q": "Por que existem as estações do ano?", "a": "Porque o eixo da Terra é inclinado em relação à sua órbita ao redor do Sol. Ao longo do ano, cada hemisfério recebe a luz mais de frente ou mais de raspão, mudando a temperatura e a duração dos dias. Não é a distância até o Sol que manda.", "termo": "estações do ano", "categoria": "curiosidades", "dificuldade": "média", "origem": "nova", "estilo_resposta": "longa"},
+            {"id": "q262", "q": "Por que o céu fica vermelho no pôr do sol?", "a": "Com o Sol baixo, a luz atravessa mais atmosfera: os azuis se espalham pelo caminho e sobram os vermelhos e laranjas.", "termo": "pôr do sol vermelho", "categoria": "curiosidades", "dificuldade": "média", "origem": "nova", "estilo_resposta": "media"},
+            {"id": "q263", "q": "Por que as nuvens flutuam se são feitas de água?", "a": "As gotinhas são minúsculas e correntes de ar quente que sobem as sustentam, apesar do peso total.", "termo": "nuvens flutuam", "categoria": "curiosidades", "dificuldade": "média", "origem": "nova", "estilo_resposta": "media"},
+            {"id": "q264", "q": "Por que o mar é salgado?", "a": "Rios levam sais ao mar; a água evapora, o sal fica.", "termo": "mar salgado", "categoria": "curiosidades", "dificuldade": "média", "origem": "nova", "estilo_resposta": "curta"},
+            {"id": "q265", "q": "Por que o refrigerante faz bolhas?", "a": "Porque ele tem gás carbônico dissolvido sob pressão dentro da garrafa fechada. Ao abrir, a pressão cai, o gás escapa formando bolhas e sobe, pois é mais leve que o líquido — é esse escape que faz o chiado e a espuma.", "termo": "bolhas do refrigerante", "categoria": "curiosidades", "dificuldade": "média", "origem": "nova", "estilo_resposta": "longa"},
+            {"id": "q266", "q": "Por que a massa do pão cresce?", "a": "O fermento, um fungo vivo, se alimenta dos açúcares da massa e libera gás carbônico, cujas bolhas fazem a massa inchar.", "termo": "pão cresce", "categoria": "curiosidades", "dificuldade": "média", "origem": "nova", "estilo_resposta": "media"},
+            {"id": "q267", "q": "Por que alguns queijos têm buracos?", "a": "Porque bactérias usadas na fabricação soltam gás carbônico durante a maturação do queijo. O gás forma bolhas dentro da massa, que não têm para onde escapar. Quando o queijo é cortado, essas bolhas aparecem como os famosos buracos.", "termo": "buracos do queijo", "categoria": "curiosidades", "dificuldade": "média", "origem": "nova", "estilo_resposta": "longa"},
+            {"id": "q268", "q": "Por que o olho fica vermelho em fotos com flash?", "a": "Porque, no escuro, a pupila está bem aberta e o flash ilumina o fundo do olho, cheio de vasos sanguíneos. Essa luz avermelhada reflete de volta para a câmera; em ambiente claro, a pupila fecha e o efeito some.", "termo": "olho vermelho na foto", "categoria": "curiosidades", "dificuldade": "média", "origem": "nova", "estilo_resposta": "longa"},
+            {"id": "q269", "q": "Por que ouvimos nossa voz gravada diferente?", "a": "Ao falar, ouvimos nossa voz pelo ar e também pelas vibrações dos ossos da cabeça, que reforçam os sons graves. Na gravação, só chega o som pelo ar, como os outros nos ouvem. Por isso ela parece mais fina e estranha para a gente.", "termo": "voz gravada diferente", "categoria": "curiosidades", "dificuldade": "média", "origem": "nova", "estilo_resposta": "longa"},
+            {"id": "q270", "q": "Por que o espelho do banheiro embaça no banho quente?", "a": "O vapor do banho quente encosta no espelho mais frio e se condensa em gotinhas minúsculas, que espalham a luz e turvam a imagem.", "termo": "espelho embaça", "categoria": "curiosidades", "dificuldade": "média", "origem": "nova", "estilo_resposta": "media"},
+            {"id": "q271", "q": "Por que o metal parece mais frio que a madeira no mesmo ambiente?", "a": "Ele rouba o calor da mão muito mais rápido.", "termo": "metal parece frio", "categoria": "curiosidades", "dificuldade": "média", "origem": "nova", "estilo_resposta": "curta"},
+            {"id": "q272", "q": "Por que as veias parecem azuis se o sangue é vermelho?", "a": "É efeito da luz na pele; o sangue é sempre vermelho.", "termo": "veias azuis", "categoria": "curiosidades", "dificuldade": "média", "origem": "nova", "estilo_resposta": "curta"},
+            {"id": "q273", "q": "Por que o cabelo arrepia quando sentimos frio?", "a": "É reflexo: músculos erguem os pelos e prendem ar quente.", "termo": "cabelo arrepia", "categoria": "curiosidades", "dificuldade": "média", "origem": "nova", "estilo_resposta": "curta"},
+            {"id": "q274", "q": "Por que espirramos?", "a": "É um reflexo para expulsar poeira, pólen e micróbios que irritam o nariz, com uma explosão rápida de ar.", "termo": "espirro", "categoria": "curiosidades", "dificuldade": "média", "origem": "nova", "estilo_resposta": "media"},
+            {"id": "q275", "q": "Por que a Lua muda de forma no céu?", "a": "Ela não muda: muda a parte iluminada pelo Sol que vemos conforme ela gira ao nosso redor, nas fases de cerca de 29 dias e meio.", "termo": "fases da Lua", "categoria": "curiosidades", "dificuldade": "média", "origem": "nova", "estilo_resposta": "media"},
+            {"id": "q276", "q": "Por que acontece o eclipse do Sol?", "a": "A Lua passa entre a Terra e o Sol e projeta sua sombra sobre uma faixa do planeta, tapando o disco solar.", "termo": "eclipse do Sol", "categoria": "curiosidades", "dificuldade": "média", "origem": "nova", "estilo_resposta": "media"},
+            {"id": "q277", "q": "Por que o deserto é quente de dia e frio à noite?", "a": "Porque a areia e o ar seco guardam pouco calor. De dia, o Sol esquenta tudo rapidamente; à noite, sem nuvens nem umidade para segurar esse calor, ele escapa para o espaço. Por isso a temperatura despenca depois que o Sol se põe.", "termo": "deserto frio à noite", "categoria": "curiosidades", "dificuldade": "média", "origem": "nova", "estilo_resposta": "longa"},
+            {"id": "q278", "q": "Por que a neve é branca se a água é transparente?", "a": "Cristais de gelo espalham todas as cores da luz de volta.", "termo": "neve branca", "categoria": "curiosidades", "dificuldade": "média", "origem": "nova", "estilo_resposta": "curta"},
+            {"id": "q279", "q": "Por que cai granizo justamente no verão?", "a": "Nas tempestades de verão, correntes fortes jogam gotas às partes geladas da nuvem várias vezes, formando pedras de gelo.", "termo": "granizo no verão", "categoria": "curiosidades", "dificuldade": "média", "origem": "nova", "estilo_resposta": "media"},
+            {"id": "q280", "q": "Como o avião consegue voar sendo tão pesado?", "a": "Motores empurram e as asas geram sustentação contra o peso.", "termo": "avião voa", "categoria": "curiosidades", "dificuldade": "média", "origem": "nova", "estilo_resposta": "curta"},
+            {"id": "q281", "q": "Por que o balão grudado no cabelo atrai papelzinhos?", "a": "Porque esfregar o balão no cabelo transfere cargas elétricas para ele. Carregado, o balão atrai objetos leves e neutros, como papelzinhos e fios de cabelo. É a eletricidade estática fazendo seu truque de festa.", "termo": "eletricidade estática", "categoria": "curiosidades", "dificuldade": "média", "origem": "nova", "estilo_resposta": "longa"},
+            {"id": "q282", "q": "Por que os gatos ronronam?", "a": "O ronrono nasce de vibrações rápidas dos músculos da garganta do gato. Ele ronrona quando está contente, mas também com dor ou assustado, talvez para se acalmar. Ou seja: ronrono nem sempre é sinal de felicidade.", "termo": "gatos ronronam", "categoria": "curiosidades", "dificuldade": "média", "origem": "nova", "estilo_resposta": "longa"},
+            {"id": "q283", "q": "Por que o sangue do polvo é azul?", "a": "Porque ele transporta oxigênio com hemocianina, proteína que contém cobre, em vez da nossa hemoglobina com ferro. Quando a hemocianina carrega oxigênio, ela fica azul — e o sangue acompanha.", "termo": "sangue azul do polvo", "categoria": "curiosidades", "dificuldade": "média", "origem": "nova", "estilo_resposta": "longa"},
+            {"id": "q284", "q": "Por que a girafa, com aquele pescoção, tem o mesmo número de vértebras no pescoço que a gente?", "a": "Quase todos os mamíferos têm exatamente sete vértebras cervicais, do rato à baleia. Na girafa acontece o mesmo: são sete, como na gente. A diferença é que cada vértebra dela ficou compridíssima, alongando o pescoço sem aumentar a quantidade de ossos.", "termo": "vértebras da girafa", "categoria": "curiosidades", "dificuldade": "média", "origem": "nova", "estilo_resposta": "longa"},
+            {"id": "q285", "q": "Por que a banana é curva?", "a": "Ela cresce contra a gravidade, em direção à luz: o cacho nasce para baixo e as bananas se curvam para cima, no geotropismo negativo.", "termo": "banana curva", "categoria": "curiosidades", "dificuldade": "média", "origem": "nova", "estilo_resposta": "media"},
+            {"id": "q286", "q": "Por que o leite ferve e transborda de repente?", "a": "Uma película prende o vapor até transbordar de vez.", "termo": "leite transborda", "categoria": "curiosidades", "dificuldade": "média", "origem": "nova", "estilo_resposta": "curta"},
+            {"id": "q287", "q": "Por que choramos de alegria ou tristeza?", "a": "As lágrimas emocionais são comandadas por áreas do cérebro ligadas aos sentimentos. Elas têm composição diferente das lágrimas que só lubrificam o olho e podem ajudar a aliviar a tensão depois de uma emoção forte, seja de alegria ou tristeza.", "termo": "chorar de emoção", "categoria": "curiosidades", "dificuldade": "média", "origem": "nova", "estilo_resposta": "longa"}
         ];
 
         // Todos os avatars juntos, sem separar por categoria.
@@ -386,6 +592,8 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
         const STORAGE_PLAYERS_KEY = 'blefe_show_players_v1';
                 const STORAGE_ONLINE_ROOM_KEY = 'blefe_show_online_room_v1';
         const STORAGE_SOUND_KEY = 'blefe_show_sound_muted_v1';
+        const STORAGE_QUESTION_HISTORY_KEY = 'blefe_show_question_history_v2';
+        const STORAGE_QUESTION_HISTORY_OLD_KEY = 'blefe_show_used_question_indices_v1';
         const ONLINE_ROUND_OPTIONS = [3, 5, 7, 10];
         const BLUFF_TIMER_OPTIONS = [0, 60, 90, 120];
         const MAX_NAME_LENGTH = 24;
@@ -401,6 +609,8 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
             totalRounds: 5,
             currentRound: 1,
             usedQuestionIndices: [],
+            usedQuestionIds: [],
+            questionHistory: [], // ids já jogados neste aparelho (antiga -> recente)
             currentQuestion: null,
             turnIndex: 0,
             submissions: [],
@@ -433,6 +643,8 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
                 bluffTimerSeconds: 0,
                 inviteCode: '',
                 inviteCopied: false,
+                connection: 'online', // online | reconnecting | offline
+                lastSnapshotAt: 0,
                 avatarWarning: '',
                 showInvite: true
             }
@@ -728,21 +940,88 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
             } catch (_) {}
         }
 
-        // Perguntas: nada de histórico persistido mandando no sorteio.
-        // Cada partida embaralha o baralho inteiro do zero, então a primeira
-        // pergunta é sempre aleatória e nenhuma se repete na mesma partida.
+        // HISTÓRICO INTELIGENTE: cada aparelho guarda os ids das perguntas
+        // já jogadas (ordem antiga -> recente). O sorteio prioriza pergunta
+        // que NENHUM jogador presente viu; se não houver, a menos vista /
+        // vista há mais tempo pelo grupo. Nunca repete na mesma partida.
+        const QUESTION_IDS = new Set(QUESTIONS_BANK.map(item => item.id));
+        function sanitizeQuestionHistory(list) {
+            const seen = new Set(); const out = [];
+            (Array.isArray(list) ? list : []).forEach(id => {
+                if (typeof id === 'string' && QUESTION_IDS.has(id) && !seen.has(id)) { seen.add(id); out.push(id); }
+            });
+            return out.slice(-QUESTIONS_BANK.length);
+        }
+        function loadQuestionHistory() {
+            try {
+                const raw = localStorage.getItem(STORAGE_QUESTION_HISTORY_KEY);
+                if (raw) { state.questionHistory = sanitizeQuestionHistory(JSON.parse(raw)); return; }
+                // Migração: histórico antigo guardava índices do banco de 50;
+                // os ids q001..q050 preservam a ordem original daquelas.
+                const oldRaw = localStorage.getItem(STORAGE_QUESTION_HISTORY_OLD_KEY);
+                if (oldRaw) {
+                    const idxs = JSON.parse(oldRaw);
+                    state.questionHistory = sanitizeQuestionHistory((Array.isArray(idxs) ? idxs : [])
+                        .filter(i => Number.isInteger(i) && i >= 0 && i < 50)
+                        .map(i => 'q' + String(i + 1).padStart(3, '0')));
+                    saveQuestionHistory();
+                }
+            } catch (_) {}
+        }
+        function saveQuestionHistory() {
+            try { localStorage.setItem(STORAGE_QUESTION_HISTORY_KEY, JSON.stringify(state.questionHistory)); } catch (_) {}
+        }
+        function markQuestionSeen(question) {
+            const id = question && question.id;
+            if (!id || !QUESTION_IDS.has(id)) return;
+            state.questionHistory = sanitizeQuestionHistory([...state.questionHistory.filter(x => x !== id), id]);
+            saveQuestionHistory();
+        }
+        function resetQuestionHistory() {
+            state.questionHistory = [];
+            try {
+                localStorage.removeItem(STORAGE_QUESTION_HISTORY_KEY);
+                localStorage.removeItem(STORAGE_QUESTION_HISTORY_OLD_KEY);
+            } catch (_) {}
+            sfxClick(); render();
+        }
+        // histories: lista de históricos (um por jogador presente).
+        // usedIds: ids já usados NESTA partida (excluídos sempre que possível).
+        function pickSmartQuestionIndex(histories, usedIds) {
+            const used = new Set(usedIds || []);
+            let candidates = QUESTIONS_BANK.map((item, i) => i).filter(i => !used.has(QUESTIONS_BANK[i].id));
+            if (candidates.length === 0) candidates = QUESTIONS_BANK.map((_, i) => i);
+            const ranks = (histories || []).map(h => {
+                const map = new Map();
+                sanitizeQuestionHistory(h).forEach((id, pos) => map.set(id, pos + 1)); // maior = vista mais recentemente
+                return map;
+            });
+            let best = null; let bestScore = null;
+            const scored = candidates.map(i => {
+                const id = QUESTIONS_BANK[i].id;
+                let viewers = 0; let recency = 0;
+                ranks.forEach(map => { if (map.has(id)) { viewers++; recency += map.get(id); } });
+                return { i, viewers, recency };
+            });
+            scored.forEach(c => {
+                const score = [c.viewers, c.recency];
+                if (!bestScore || score[0] < bestScore[0] || (score[0] === bestScore[0] && score[1] < bestScore[1])) bestScore = score;
+            });
+            const pool = scored.filter(c => c.viewers === bestScore[0] && c.recency === bestScore[1]);
+            return pool[Math.floor(Math.random() * pool.length)].i;
+        }
+        function questionIdsFromIndices(indices) {
+            return (Array.isArray(indices) ? indices : [])
+                .filter(i => Number.isInteger(i) && i >= 0 && i < QUESTIONS_BANK.length)
+                .map(i => QUESTIONS_BANK[i].id);
+        }
         function shuffledQuestionIndices() {
             return shuffleArray(QUESTIONS_BANK.map((_, i) => i));
         }
-        // Sorteia um índice ainda não usado nesta partida. Se o baralho
-        // acabar, reembaralha evitando repetir a pergunta imediatamente.
         function pickRandomQuestionIndex(usedIndices, lastIndex) {
-            const used = new Set((usedIndices || []).filter(i => Number.isInteger(i) && i >= 0 && i < QUESTIONS_BANK.length));
-            let available = QUESTIONS_BANK.map((_, i) => i).filter(i => !used.has(i));
-            if (available.length === 0) {
-                available = QUESTIONS_BANK.map((_, i) => i).filter(i => i !== lastIndex);
-            }
-            return available[Math.floor(Math.random() * available.length)];
+            const usedIds = questionIdsFromIndices(usedIndices);
+            if (Number.isInteger(lastIndex) && lastIndex >= 0) usedIds.push(QUESTIONS_BANK[lastIndex].id);
+            return pickSmartQuestionIndex([state.questionHistory], usedIds);
         }
 
         // Preserva texto digitado ao girar a tela
@@ -1013,6 +1292,19 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
             document.getElementById('confirm-modal').classList.add('hidden');
             document.getElementById('confirm-modal').classList.remove('flex');
         }
+        function showConfirmDialog(title, desc, actionLabel, onConfirm) {
+            document.getElementById('confirm-title').textContent = title;
+            document.getElementById('confirm-desc').textContent = desc;
+            const btn = document.getElementById('confirm-action-btn');
+            btn.textContent = actionLabel;
+            btn.onclick = () => { closeConfirmModal(); onConfirm(); };
+            document.getElementById('confirm-modal').classList.remove('hidden');
+            document.getElementById('confirm-modal').classList.add('flex');
+        }
+        function missingVoterNames(players, narratorId, submissions, votes) {
+            return eligibleVoters(players, narratorId, submissions)
+                .filter(pl => !(votes || {})[pl.id]).map(pl => pl.name);
+        }
         function confirmHome() {
             if (state.screen === 'SETUP') return;
             document.getElementById('confirm-title').textContent = 'Voltar para o início?';
@@ -1076,12 +1368,10 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
         }
 
         function pickNextQuestion() {
-            if (!state.questionDeck || state.questionDeck.length === 0) {
-                const lastIdx = state.currentQuestion ? QUESTIONS_BANK.indexOf(state.currentQuestion) : -1;
-                state.questionDeck = shuffledQuestionIndices().filter(i => i !== lastIdx);
-            }
-            const idx = state.questionDeck.shift();
+            const idx = pickSmartQuestionIndex([state.questionHistory], state.usedQuestionIds);
             state.usedQuestionIndices.push(idx);
+            state.usedQuestionIds.push(QUESTIONS_BANK[idx].id);
+            markQuestionSeen(QUESTIONS_BANK[idx]);
             return QUESTIONS_BANK[idx];
         }
 
@@ -1091,8 +1381,9 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
             state.currentRound = 1;
             // Baralho novo e embaralhado a cada partida: primeira pergunta
             // aleatória e nenhuma repetição dentro da partida.
-            state.questionDeck = shuffledQuestionIndices();
+            state.questionDeck = [];
             state.usedQuestionIndices = [];
+            state.usedQuestionIds = [];
             state.currentQuestion = null;
             startLocalRound();
         }
@@ -1406,7 +1697,24 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
             return { players: nextPlayers, log };
         }
 
-        async function finalizeRound() {
+        function finalizeRound(force) {
+            if (!force) {
+                const room = state.online.roomData || {};
+                const narratorId = state.online.enabled ? room.currentNarratorId : null;
+                const inVoting = state.online.enabled ? room.phase === 'NARRATOR_PANEL' : state.panelStage === 'VOTE';
+                if (inVoting) {
+                    const missing = missingVoterNames(state.players, narratorId, state.submissions, state.votes);
+                    if (missing.length > 0) {
+                        showConfirmDialog('⚠️ Nem todos votaram!',
+                            `Faltam votar: ${missing.join(', ')}. Finalizar mesmo assim? Quem não votou fica sem ponto de voto nesta rodada.`,
+                            'Finalizar mesmo assim', () => finalizeRound(true));
+                        return;
+                    }
+                }
+            }
+            return doFinalizeRound();
+        }
+        async function doFinalizeRound() {
             if (!beginBusy('finalize')) return;
             render();
             try {
@@ -1584,7 +1892,11 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
 
         // Volta para a tela inicial sem tocar no Firestore.
         function resetOnlineLocal(message) {
-            if (state.online.unsubscribe) { state.online.unsubscribe(); state.online.unsubscribe = null; }
+            roomListenerGen++;
+            if (roomPollTimer) { clearInterval(roomPollTimer); roomPollTimer = null; }
+            if (roomReconnectTimer) { clearTimeout(roomReconnectTimer); roomReconnectTimer = null; }
+            lastRoomSignature = '';
+            if (state.online.unsubscribe) { try { state.online.unsubscribe(); } catch (_) {} state.online.unsubscribe = null; }
             state.online.enabled = false;
             state.online.role = null;
             state.online.roomCode = '';
@@ -1636,7 +1948,8 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
                                 currentRound: 1,
                                 currentQuestion: null,
                                 usedQuestionIndices: [],
-                                players: [{ id: fbUser.uid, name: hostName, avatar: hostAvatar, score: 0, joinedAt: Date.now() }],
+                                usedQuestionIds: [],
+                                players: [{ id: fbUser.uid, name: hostName, avatar: hostAvatar, score: 0, joinedAt: Date.now(), seenQuestionIds: sanitizeQuestionHistory(state.questionHistory) }],
                                 submissions: [],
                                 votingOptions: [],
                                 votes: {},
@@ -1721,9 +2034,9 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
                     }
                     avatarDuplicated = hasDuplicateAvatar(players, state.online.myAvatar, playerId);
                     if (alreadyIn) {
-                        players[existingIdx] = { ...players[existingIdx], name, avatar: state.online.myAvatar };
+                        players[existingIdx] = { ...players[existingIdx], name, avatar: state.online.myAvatar, seenQuestionIds: sanitizeQuestionHistory(state.questionHistory) };
                     } else {
-                        players.push({ id: playerId, name, avatar: state.online.myAvatar, score: 0, joinedAt: Date.now() });
+                        players.push({ id: playerId, name, avatar: state.online.myAvatar, score: 0, joinedAt: Date.now(), seenQuestionIds: sanitizeQuestionHistory(state.questionHistory) });
                     }
                     joinedRole = data.hostId === playerId ? 'HOST' : 'PLAYER';
                     tx.update(ref, { players, updatedAt: Date.now() });
@@ -1759,77 +2072,144 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
             joinOnlineRoom(true);
         }
 
-        function subscribeToRoom(code) {
-            if (state.online.unsubscribe) state.online.unsubscribe();
-            state.online.unsubscribe = fbModules.onSnapshot(getRoomRef(code), (snap) => {
+        // TEMPO REAL RESILIENTE: o listener do Firestore pode congelar
+        // quando o celular troca de app/aba (WebSocket suspenso pelo
+        // sistema) e a tela fica velha sem avisar. Defesas:
+        // 1) erro do listener -> reassinatura automática com espera;
+        // 2) voltar para a aba / recuperar rede -> busca imediata;
+        // 3) polling de segurança a cada 4s comparando a sala: se mudou
+        //    e o listener não entregou, aplica na hora;
+        // 4) selo de conexão visível no lobby/espera.
+        let roomListenerGen = 0;
+        let roomPollTimer = null;
+        let roomReconnectTimer = null;
+        let lastRoomSignature = '';
+        function connectionBadgeHTML() {
+            const c = state.online.connection;
+            if (c === 'online') return '<span class="badge-show bg-emerald-500/25 text-emerald-200 border border-emerald-400/50">🟢 Ao vivo</span>';
+            if (c === 'offline') return '<span class="badge-show bg-rose-500/25 text-rose-200 border border-rose-400/50">🔴 Sem conexão — tentando voltar...</span>';
+            return '<span class="badge-show bg-amber-500/25 text-amber-200 border border-amber-400/50">🟡 Reconectando...</span>';
+        }
+        function applyRoomSnapshot(data) {
+            if (!data) return;
+            const signature = JSON.stringify(data);
+            state.online.lastSnapshotAt = Date.now();
+            state.online.connection = navigator.onLine === false ? 'offline' : 'online';
+            if (signature === lastRoomSignature && state.online.roomData) return;
+            lastRoomSignature = signature;
+            if (data.closed || data.phase === 'ENDED') {
+                clearSavedOnlineRoom();
+                resetOnlineLocal('A sala foi encerrada.');
+                return;
+            }
+            const players = Array.isArray(data.players) ? data.players : [];
+            if (state.online.myPlayerId && !players.some(pl => pl.id === state.online.myPlayerId)) {
+                clearSavedOnlineRoom();
+                resetOnlineLocal('Você não está mais nesta sala.');
+                return;
+            }
+            state.online.roomData = data;
+            state.online.role = data.hostId === state.online.myPlayerId ? 'HOST' : 'PLAYER';
+            state.players = players;
+            state.currentRound = data.currentRound || 1;
+            state.totalRounds = data.totalRounds || 5;
+            state.currentQuestion = data.currentQuestion || null;
+            if (state.currentQuestion && data.phase !== 'LOBBY') markQuestionSeen(state.currentQuestion);
+            state.submissions = data.submissions || [];
+            state.votingOptions = data.votingOptions || [];
+            state.votes = data.votes || {};
+            state.roundPointsLog = data.roundPointsLog || [];
+            const iAmNarrator = data.currentNarratorId === state.online.myPlayerId;
+            const prevPhase = state.online.prevPhase;
+            if (prevPhase && prevPhase !== data.phase) {
+                if (data.phase === 'VALIDATION' || data.phase === 'NARRATOR_PANEL') sfxReveal();
+                else if (data.phase === 'FINAL_RESULTS') sfxWin();
+                else if (data.phase === 'ROUND_RESULTS') {
+                    const mine = (data.roundPointsLog || []).some(e => e.playerId === state.online.myPlayerId);
+                    if (mine) sfxCorrect(); else sfxReveal();
+                }
+            }
+            state.online.prevPhase = data.phase;
+            if (data.phase === 'LOBBY') {
+                state.screen = state.online.role === 'HOST' ? 'ONLINE_LOBBY' : 'ONLINE_PLAYER_WAIT';
+            } else if (data.phase === 'INPUT') {
+                if (iAmNarrator) state.screen = 'ONLINE_LOBBY';
+                else {
+                    const sent = (data.submissions || []).some(sub => sub.playerId === state.online.myPlayerId);
+                    state.screen = sent ? 'ONLINE_PLAYER_WAIT' : 'ONLINE_PLAYER_INPUT';
+                }
+            } else if (data.phase === 'VALIDATION') {
+                state.screen = iAmNarrator ? 'NARRATOR_PANEL' : 'ONLINE_PLAYER_WAIT';
+            } else if (data.phase === 'NARRATOR_PANEL') {
+                state.screen = iAmNarrator ? 'NARRATOR_PANEL' : 'ONLINE_VOTE';
+            } else if (data.phase === 'ROUND_RESULTS') {
+                state.screen = 'ROUND_RESULTS';
+            } else if (data.phase === 'FINAL_RESULTS') {
+                state.screen = 'FINAL_RESULTS';
+            }
+            render();
+        }
+        async function refreshRoomNow() {
+            if (!state.online.enabled || !state.online.roomCode || !fbDb || !fbModules) return;
+            try {
+                const snap = await fbModules.getDoc(getRoomRef(state.online.roomCode));
                 if (!snap.exists()) {
                     clearSavedOnlineRoom();
                     resetOnlineLocal('Esta sala não existe mais.');
                     return;
                 }
-                const data = snap.data();
-                if (data.closed || data.phase === 'ENDED') {
-                    clearSavedOnlineRoom();
-                    resetOnlineLocal('A sala foi encerrada.');
-                    return;
-                }
-                const players = Array.isArray(data.players) ? data.players : [];
-                if (state.online.myPlayerId && !players.some(pl => pl.id === state.online.myPlayerId)) {
-                    clearSavedOnlineRoom();
-                    resetOnlineLocal('Você não está mais nesta sala.');
-                    return;
-                }
-                state.online.roomData = data;
-                state.online.role = data.hostId === state.online.myPlayerId ? 'HOST' : 'PLAYER';
-                state.players = players;
-                state.currentRound = data.currentRound || 1;
-                state.totalRounds = data.totalRounds || 5;
-                state.currentQuestion = data.currentQuestion || null;
-                state.submissions = data.submissions || [];
-                state.votingOptions = data.votingOptions || [];
-                state.votes = data.votes || {};
-                state.roundPointsLog = data.roundPointsLog || [];
-
-                const iAmNarrator = data.currentNarratorId === state.online.myPlayerId;
-                const prevPhase = state.online.prevPhase;
-                if (prevPhase && prevPhase !== data.phase) {
-                    if (data.phase === 'VALIDATION' || data.phase === 'NARRATOR_PANEL') sfxReveal();
-                    else if (data.phase === 'FINAL_RESULTS') sfxWin();
-                    else if (data.phase === 'ROUND_RESULTS') {
-                        const mine = (data.roundPointsLog || []).some(e => e.playerId === state.online.myPlayerId);
-                        if (mine) sfxCorrect(); else sfxReveal();
-                    }
-                }
-                state.online.prevPhase = data.phase;
-
-                if (data.phase === 'LOBBY') {
-                    state.screen = state.online.role === 'HOST' ? 'ONLINE_LOBBY' : 'ONLINE_PLAYER_WAIT';
-                } else if (data.phase === 'INPUT') {
-                    if (iAmNarrator) {
-                        state.screen = 'ONLINE_LOBBY';
-                    } else {
-                        const sent = (data.submissions || []).some(sub => sub.playerId === state.online.myPlayerId);
-                        state.screen = sent ? 'ONLINE_PLAYER_WAIT' : 'ONLINE_PLAYER_INPUT';
-                    }
-                } else if (data.phase === 'VALIDATION') {
-                    // Narrador lê e valida quem acertou; os demais aguardam
-                    // a liberação da votação.
-                    state.screen = iAmNarrator ? 'NARRATOR_PANEL' : 'ONLINE_PLAYER_WAIT';
-                } else if (data.phase === 'NARRATOR_PANEL') {
-                    // Votação liberada: participantes votam só pela letra
-                    // no próprio celular, na mesma ordem da sala.
-                    state.screen = iAmNarrator ? 'NARRATOR_PANEL' : 'ONLINE_VOTE';
-                } else if (data.phase === 'ROUND_RESULTS') {
-                    state.screen = 'ROUND_RESULTS';
-                } else if (data.phase === 'FINAL_RESULTS') {
-                    state.screen = 'FINAL_RESULTS';
-                }
+                applyRoomSnapshot(snap.data());
+            } catch (_) {
+                state.online.connection = navigator.onLine === false ? 'offline' : 'reconnecting';
                 render();
-            }, (err) => {
-                state.online.error = 'A conexão com a sala foi interrompida. Verifique sua internet; se persistir, saia e volte para a sala.';
-                render();
-            });
+            }
         }
+        function subscribeToRoom(code) {
+            const gen = ++roomListenerGen;
+            if (state.online.unsubscribe) { try { state.online.unsubscribe(); } catch (_) {} state.online.unsubscribe = null; }
+            if (roomReconnectTimer) { clearTimeout(roomReconnectTimer); roomReconnectTimer = null; }
+            state.online.unsubscribe = fbModules.onSnapshot(getRoomRef(code), (snap) => {
+                if (gen !== roomListenerGen) return;
+                if (!snap.exists()) {
+                    clearSavedOnlineRoom();
+                    resetOnlineLocal('Esta sala não existe mais.');
+                    return;
+                }
+                applyRoomSnapshot(snap.data());
+            }, () => {
+                if (gen !== roomListenerGen) return;
+                // Listener caiu: avisa na tela e reassina sozinho.
+                state.online.connection = navigator.onLine === false ? 'offline' : 'reconnecting';
+                state.online.error = 'A conexão com a sala oscilou — reconectando automaticamente...';
+                render();
+                roomReconnectTimer = setTimeout(() => {
+                    if (gen === roomListenerGen && state.online.enabled && state.online.roomCode === code) {
+                        subscribeToRoom(code);
+                        refreshRoomNow();
+                    }
+                }, 2000);
+            });
+            // Polling de segurança: só busca se o listener estiver mudo
+            // há mais de 4s; aplica apenas se a sala tiver mudado.
+            if (roomPollTimer) clearInterval(roomPollTimer);
+            roomPollTimer = setInterval(() => {
+                if (!state.online.enabled || state.online.roomCode !== code) return;
+                if (document.visibilityState === 'hidden') return;
+                if (Date.now() - (state.online.lastSnapshotAt || 0) > 4000) refreshRoomNow();
+            }, 4000);
+        }
+        // Voltar para a aba/app ou recuperar a rede: busca a sala na hora,
+        // sem precisar atualizar a página.
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'visible' && state.online.enabled) refreshRoomNow();
+        });
+        window.addEventListener('focus', () => { if (state.online.enabled) refreshRoomNow(); });
+        window.addEventListener('online', () => {
+            if (state.online.enabled) { state.online.connection = 'reconnecting'; refreshRoomNow(); }
+        });
+        window.addEventListener('offline', () => {
+            if (state.online.enabled) { state.online.connection = 'offline'; render(); }
+        });
 
         async function leaveOnlineRoom() {
             if (!beginBusy('leaveRoom')) return;
@@ -1924,13 +2304,20 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
                     // pergunta aleatória, sem repetir, igual para todos.
                     // Partida nova (LOBBY) zera a lista e reembaralha.
                     let usedIndices = nextRound === 1 ? [] : (Array.isArray(data.usedQuestionIndices) ? data.usedQuestionIndices : []);
-                    if (nextRound > 1 && usedIndices.length === 0 && data.currentQuestion) {
-                        const prevIdx = QUESTIONS_BANK.findIndex(item => item.q === data.currentQuestion.q);
-                        if (prevIdx >= 0) usedIndices = [prevIdx]; // sala antiga, sem o campo
+                    let usedIds = nextRound === 1 ? [] : sanitizeQuestionHistory(data.usedQuestionIds);
+                    if (nextRound > 1 && usedIds.length === 0) {
+                        usedIds = questionIdsFromIndices(usedIndices);
+                        if (usedIds.length === 0 && data.currentQuestion) {
+                            const prev = QUESTIONS_BANK.find(item => item.q === data.currentQuestion.q);
+                            if (prev) usedIds = [prev.id]; // sala antiga, sem os campos
+                        }
                     }
-                    const lastIdx = usedIndices.length ? usedIndices[usedIndices.length - 1] : -1;
-                    const qIdx = pickRandomQuestionIndex(usedIndices, lastIdx);
-                    const nextUsed = usedIndices.length >= QUESTIONS_BANK.length ? [qIdx] : [...usedIndices, qIdx];
+                    // Histórico inteligente: pergunta nova para TODOS os
+                    // presentes, se possível (só ids, nada pessoal).
+                    const histories = players.map(pl => pl.seenQuestionIds || []);
+                    const qIdx = pickSmartQuestionIndex(histories, usedIds);
+                    const nextUsedIds = usedIds.length >= QUESTIONS_BANK.length ? [QUESTIONS_BANK[qIdx].id] : [...usedIds, QUESTIONS_BANK[qIdx].id];
+                    const nextUsed = nextUsedIds.map(id => QUESTIONS_BANK.findIndex(item => item.id === id));
                     const timerSeconds = validBluffTimer(data.bluffTimerSeconds);
                     tx.update(ref, {
                         phase: 'INPUT',
@@ -1939,6 +2326,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
                         currentNarratorId: nextNarratorId,
                         currentQuestion: QUESTIONS_BANK[qIdx],
                         usedQuestionIndices: nextUsed,
+                        usedQuestionIds: nextUsedIds,
                         submissions: [],
                         votingOptions: [],
                         votes: {},
@@ -2004,8 +2392,25 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
             }
         }
 
-        async function hostOpenNarratorPanel() {
+        function hostOpenNarratorPanel(force) {
             if (!isMyTurnAsNarrator()) return;
+            if (!force) {
+                const room = state.online.roomData || {};
+                const subs = room.submissions || [];
+                const missing = (room.players || [])
+                    .filter(pl => pl.id !== room.currentNarratorId && !subs.some(sub => sub.playerId === pl.id))
+                    .map(pl => pl.name);
+                const expired = room.bluffDeadlineAt && Date.now() > room.bluffDeadlineAt;
+                if (missing.length > 0 && !expired) {
+                    showConfirmDialog('⚠️ Nem todos enviaram o blefe!',
+                        `Faltam enviar: ${missing.join(', ')}. Encerrar o envio mesmo assim? Quem não enviou fica fora desta rodada.`,
+                        'Encerrar envio mesmo assim', () => hostOpenNarratorPanel(true));
+                    return;
+                }
+            }
+            return doHostOpenNarratorPanel();
+        }
+        async function doHostOpenNarratorPanel() {
             if (!beginBusy('openPanel')) return;
             state.online.error = '';
             render();
@@ -2059,6 +2464,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
                         currentNarratorId: data.hostId,
                         currentQuestion: null,
                         usedQuestionIndices: [],
+                        usedQuestionIds: [],
                         submissions: [],
                         votingOptions: [],
                         votes: {},
@@ -2094,13 +2500,16 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
                     const data = snap.data();
                     if (data.phase !== 'INPUT') return;
                     if (data.currentNarratorId !== state.online.myPlayerId) return;
-                    const used = Array.isArray(data.usedQuestionIndices) ? data.usedQuestionIndices : [];
-                    const lastIdx = used.length ? used[used.length - 1] : -1;
-                    const qIdx = pickRandomQuestionIndex(used, lastIdx);
+                    const usedIds = sanitizeQuestionHistory(data.usedQuestionIds).length
+                        ? sanitizeQuestionHistory(data.usedQuestionIds)
+                        : questionIdsFromIndices(data.usedQuestionIndices);
+                    const qIdx = pickSmartQuestionIndex((data.players || []).map(pl => pl.seenQuestionIds || []), usedIds);
+                    const nextUsedIds = usedIds.length >= QUESTIONS_BANK.length ? [QUESTIONS_BANK[qIdx].id] : [...usedIds, QUESTIONS_BANK[qIdx].id];
                     const timerSeconds = validBluffTimer(data.bluffTimerSeconds);
                     tx.update(ref, {
                         currentQuestion: QUESTIONS_BANK[qIdx],
-                        usedQuestionIndices: used.length >= QUESTIONS_BANK.length ? [qIdx] : [...used, qIdx],
+                        usedQuestionIndices: nextUsedIds.map(id => QUESTIONS_BANK.findIndex(item => item.id === id)),
+                        usedQuestionIds: nextUsedIds,
                         submissions: [],
                         votingOptions: [],
                         votes: {},
@@ -2379,7 +2788,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
                             </div>
                         `}
 
-                        <p class="hidden sm:block text-center text-[11px] font-bold text-purple-300">🔀 Perguntas embaralhadas a cada partida — nunca começa na mesma!</p>
+                        <p class="hidden sm:block text-center text-[11px] font-bold text-purple-300">🔀 ${QUESTIONS_BANK.length} perguntas — o jogo evita repetir as que você já viu!</p>
                     </div>
                 `;
                 return;
@@ -2412,6 +2821,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
                                 <span class="badge-show bg-white/10 text-purple-100">${room.narratorMode === 'ROTATING' ? '🔄 Narrador por rodada' : '🎙️ Narrador fixo'}</span>
                                 <span class="badge-show bg-white/10 text-purple-100">${validBluffTimer(room.bluffTimerSeconds) ? '⏱️ ' + room.bluffTimerSeconds + 's por blefe' : '⏱️ Sem timer'}</span>
                                 <span class="badge-show bg-white/10 text-purple-100">👥 ${players.length} na sala</span>
+                                ${connectionBadgeHTML()}
                             </div>
                         </div>
                         ${!isInput ? invitePanelHTML() : ''}
@@ -2491,7 +2901,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
                         <p class="text-sm text-purple-200 mb-4">${msg}</p>
                         ${state.online.avatarWarning ? `<div class="p-2.5 rounded-xl bg-amber-500/20 border border-amber-400/50 text-amber-200 text-xs font-semibold mb-4 text-left">${escapeHTML(state.online.avatarWarning)}</div>` : ''}
                         ${room.phase === 'LOBBY' ? `<div class="text-left mb-4">${invitePanelHTML()}</div>
-                        <p class="text-xs font-bold text-purple-300 mb-4">🏁 ${room.totalRounds || 5} rodadas • ${validBluffTimer(room.bluffTimerSeconds) ? '⏱️ ' + room.bluffTimerSeconds + 's por blefe' : '⏱️ Sem timer'} • 👥 ${(room.players || []).length} na sala</p>` : ''}
+                        <p class="text-xs font-bold text-purple-300 mb-4">🏁 ${room.totalRounds || 5} rodadas • ${validBluffTimer(room.bluffTimerSeconds) ? '⏱️ ' + room.bluffTimerSeconds + 's por blefe' : '⏱️ Sem timer'} • 👥 ${(room.players || []).length} na sala</p><p class="mb-4">${connectionBadgeHTML()}</p>` : ''}
                         ${room.phase === 'INPUT' ? `<div class="text-left mb-4">${timerHTML(room)}</div>` : ''}
                         ${state.online.error ? `<div class="p-2.5 rounded-xl bg-rose-500/20 border border-rose-500/50 text-rose-200 text-xs font-semibold mb-4">${escapeHTML(state.online.error)}</div>` : ''}
                         <button onclick="leaveOnlineRoom()" ${busyAttrs('leaveRoom')} class="px-5 py-2.5 btn-ghost text-sm">Sair da Sala</button>
@@ -2848,6 +3258,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
         // Inicialização segura
         function boot() {
             loadPlayers();
+            loadQuestionHistory();
             loadSavedOnlineRoom();
             loadSoundPreference();
             applyInviteFromUrl();
