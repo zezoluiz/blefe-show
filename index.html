@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <meta name="blefe-version" content="2026-12-26.2">
+    <meta name="blefe-version" content="2026-12-26.3">
     <title>Blefe Show - Jogo de Perguntas</title>
     <link rel="icon" type="image/svg+xml" href="avatars/personagem-01.svg">
     <script src="https://cdn.tailwindcss.com"></script>
@@ -604,7 +604,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
         const BLUFF_TIMER_OPTIONS = [0, 60, 90, 120];
         const MAX_NAME_LENGTH = 24;
         const MAX_BLUFF_LENGTH = 300;
-        const APP_VERSION = '2026-12-26.2';
+        const APP_VERSION = '2026-12-26.3';
 
         // ==========================================
         // ESTADO GLOBAL DO JOGO
@@ -1918,6 +1918,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
         }
 
         async function createOnlineRoom() {
+            if (await checkForNewVersion(true)) return; // nunca criar sala em versão velha
             if (!beginBusy('createRoom')) return;
             state.online.error = '';
             state.online.statusText = 'Criando sala...';
@@ -2006,6 +2007,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
         }
 
         async function joinOnlineRoom(isResume) {
+            if (!isResume && await checkForNewVersion(true)) return;
             if (!beginBusy('joinRoom')) return;
             const code = (state.online.joinCodeInput || '').trim().toUpperCase();
             const name = sanitizeName(state.online.myName);
@@ -2105,7 +2107,11 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
         let roomReconnectTimer = null;
         let lastRoomSignature = '';
         function connectionBadgeHTML() {
-            const c = state.online.connection;
+            // Selo honesto: "ao vivo" só se dado do servidor chegou há pouco.
+            // Sem snapshot recente, mostra reconectando mesmo que o último
+            // estado conhecido fosse online (tela velha não finge estar viva).
+            const ageMs = Date.now() - (state.online.lastSnapshotAt || 0);
+            const c = (state.online.connection === 'online' && ageMs > 12000) ? 'reconnecting' : state.online.connection;
             if (c === 'online') return '<span class="badge-show bg-emerald-500/25 text-emerald-200 border border-emerald-400/50">🟢 Ao vivo</span>';
             if (c === 'offline') return '<span class="badge-show bg-rose-500/25 text-rose-200 border border-rose-400/50">🔴 Sem conexão — tentando voltar...</span>';
             return '<span class="badge-show bg-amber-500/25 text-amber-200 border border-amber-400/50">🟡 Reconectando...</span>';
@@ -2189,8 +2195,9 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
             } catch (_) {}
             if (state.online.enabled && state.online.roomCode) subscribeToRoom(state.online.roomCode);
         }
-        async function refreshRoomNow() {
+        async function refreshRoomNow(force) {
             if (!state.online.enabled || !state.online.roomCode || !fbDb || !fbModules) return;
+            if (force && Date.now() - (state.online.lastSnapshotAt || 0) > 8000) resetFirestoreChannel();
             if (roomRefreshInFlight) return;
             roomRefreshInFlight = true;
             try {
@@ -2265,24 +2272,52 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
         // horas. Ao voltar para a aba, confere a versão no servidor (sem
         // cache) e avisa com botão de atualizar — a sala fica salva.
         let lastVersionCheckAt = 0;
-        async function checkForNewVersion() {
-            if (!/^https?:$/.test(location.protocol)) return;
+        // Retorna true se achou versão nova. Em tela segura (início, lobby,
+        // espera — sem blefe sendo digitado), atualiza sozinho: a sala fica
+        // salva e a pessoa volta para ela. Foi uma aba antiga aberta que
+        // fez o status congelar no teste de 26/12 mesmo após a correção
+        // publicada; banner sozinho não bastou.
+        async function checkForNewVersion(force) {
+            if (!/^https?:$/.test(location.protocol)) return false;
             const now = Date.now();
-            if (now - lastVersionCheckAt < 60000) return;
+            if (!force && now - lastVersionCheckAt < 30000) return false;
             lastVersionCheckAt = now;
             try {
                 const res = await fetch(location.pathname + '?vcheck=' + now, { cache: 'no-store' });
-                if (!res.ok) return;
+                if (!res.ok) return false;
                 const html = await res.text();
                 const m = html.match(/name="blefe-version" content="([^"]+)"/);
                 if (m && m[1] !== APP_VERSION) {
-                    const banner = document.getElementById('update-banner');
-                    if (banner) banner.classList.remove('hidden');
+                    const safeScreens = ['SETUP', 'ONLINE_LOBBY', 'ONLINE_PLAYER_WAIT', 'ROUND_RESULTS', 'FINAL_RESULTS'];
+                    if (safeScreens.includes(state.screen) && !state.draftBluffText) {
+                        location.reload();
+                    } else {
+                        const banner = document.getElementById('update-banner');
+                        if (banner) banner.classList.remove('hidden');
+                    }
+                    return true;
                 }
             } catch (_) {}
+            return false;
         }
-        setTimeout(checkForNewVersion, 3000);
-        window.addEventListener('focus', () => { if (state.online.enabled) refreshRoomNow(); });
+        setTimeout(() => checkForNewVersion(true), 1500);
+        setInterval(() => { if (document.visibilityState !== 'hidden') checkForNewVersion(); }, 60000);
+        window.addEventListener('pageshow', () => { checkForNewVersion(); if (state.online.enabled) refreshRoomNow(); });
+        window.addEventListener('focus', () => { if (state.online.enabled) refreshRoomNow(true); });
+        // Watchdog de recuperação: cliente que ficou em segundo plano pode
+        // não disparar visibilitychange/focus ao voltar (webview, troca de
+        // app) e os timers são estrangulados. Este relógio confere a idade
+        // do último dado do servidor; se estiver velho e a aba visível,
+        // busca no servidor e religa o canal se preciso. Também qualquer
+        // toque na tela com dado velho dispara a recuperação.
+        setInterval(() => {
+            if (!state.online.enabled || document.visibilityState === 'hidden') return;
+            const age = Date.now() - (state.online.lastSnapshotAt || 0);
+            if (age > 10000) refreshRoomNow(true);
+        }, 2000);
+        document.addEventListener('pointerdown', () => {
+            if (state.online.enabled && Date.now() - (state.online.lastSnapshotAt || 0) > 8000) refreshRoomNow(true);
+        }, { passive: true });
         window.addEventListener('online', () => {
             if (state.online.enabled) { state.online.connection = 'reconnecting'; refreshRoomNow(); }
         });
@@ -2351,6 +2386,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
 
         async function hostStartOnlineRound() {
             if (!state.online.enabled || state.online.role !== 'HOST') return;
+            if (await checkForNewVersion(true)) return;
             if (!beginBusy('startRound')) return;
             state.online.error = '';
             render();
@@ -2462,7 +2498,20 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
                     tx.update(ref, { submissions: subs, updatedAt: Date.now() });
                 });
                 state.draftBluffText = '';
+                // Transição local imediata: NÃO depender do snapshot voltar
+                // (em segundo plano ele pode demorar e a tela ficava presa
+                // no campo de escrever, como no teste de 26/12).
+                if (state.online.roomData) {
+                    const subs = Array.isArray(state.online.roomData.submissions) ? [...state.online.roomData.submissions] : [];
+                    if (!subs.some(sub => sub.playerId === state.online.myPlayerId)) {
+                        subs.push({ playerId: state.online.myPlayerId, text, isTruthValidated: false });
+                        state.online.roomData = { ...state.online.roomData, submissions: subs };
+                        state.submissions = subs;
+                    }
+                }
+                state.screen = 'ONLINE_PLAYER_WAIT';
                 sfxSend();
+                refreshRoomNow();
             } catch (e) {
                 state.online.error = (e && e.userMessage) || 'Não foi possível enviar seu blefe. Verifique sua conexão e tente de novo.';
             } finally {
@@ -2901,7 +2950,9 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
                                 <span class="badge-show bg-white/10 text-purple-100">${validBluffTimer(room.bluffTimerSeconds) ? '⏱️ ' + room.bluffTimerSeconds + 's por blefe' : '⏱️ Sem timer'}</span>
                                 <span class="badge-show bg-white/10 text-purple-100">👥 ${players.length} na sala</span>
                                 ${connectionBadgeHTML()}
+                                <button type="button" onclick="refreshRoomNow(true)" class="badge-show bg-white/10 text-purple-100" aria-label="Atualizar status da sala agora">🔄 Atualizar</button>
                             </div>
+                            <p class="text-[10px] text-purple-300/70 mt-1">v${APP_VERSION}${state.online.lastSnapshotAt ? ` • atualizado há ${Math.max(0, Math.round((Date.now() - state.online.lastSnapshotAt) / 1000))}s` : ''}</p>
                         </div>
                         ${!isInput ? invitePanelHTML() : ''}
                         ${state.online.avatarWarning ? `<div class="p-2.5 rounded-xl bg-amber-500/20 border border-amber-400/50 text-amber-200 text-xs font-semibold">${escapeHTML(state.online.avatarWarning)}</div>` : ''}
