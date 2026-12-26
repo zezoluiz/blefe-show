@@ -236,6 +236,9 @@
         const AVATARS = ['😎', '🦊', '🐼', '🐸', '🦁', '🐙', '🦄', '🤖', '👻', '🐯', '🐵', '🐧'];
         const STORAGE_PLAYERS_KEY = 'blefe_show_players_v1';
         const STORAGE_USED_Q_KEY = 'blefe_show_used_q_v1';
+        const STORAGE_ONLINE_ROOM_KEY = 'blefe_show_online_room_v1';
+        const MAX_NAME_LENGTH = 24;
+        const MAX_BLUFF_LENGTH = 300;
 
         // ==========================================
         // ESTADO GLOBAL DO JOGO
@@ -256,6 +259,7 @@
             draftPlayerName: '',
             draftBluffText: '',
             selectedAvatar: '😎',
+            busy: {},
             online: {
                 enabled: false,
                 role: null,
@@ -268,6 +272,7 @@
                 error: '',
                 statusText: '',
                 unsubscribe: null,
+                savedRoom: null,
                 narratorMode: 'FIXED' // 'FIXED' (Host sempre) ou 'ROTATING' (1 jogador por rodada)
             }
         };
@@ -306,6 +311,49 @@
                 .replace(/'/g, '&#39;');
         }
 
+        // Avatar só pode ser um dos emojis conhecidos; qualquer outro valor
+        // vindo do Firestore/localStorage vira o padrão (evita XSS armazenado).
+        function validAvatar(avatar) {
+            return AVATARS.includes(avatar) ? avatar : '😎';
+        }
+        function safeAvatar(avatar) {
+            return escapeHTML(validAvatar(avatar));
+        }
+        // Escapa um valor para uso dentro de string JS em atributo HTML
+        // (onclick="fn('...')"), neutralizando aspas, barra e < > &.
+        function escapeJSArg(value) {
+            return String(value ?? '')
+                .replace(/\\/g, '\\\\')
+                .replace(/'/g, "\\'")
+                .replace(/"/g, '\\"')
+                .replace(/</g, '\\u003c')
+                .replace(/>/g, '\\u003e')
+                .replace(/&/g, '\\u0026')
+                .replace(/\r/g, '\\r')
+                .replace(/\n/g, '\\n');
+        }
+        function sanitizeName(name) {
+            return String(name || '').trim().slice(0, MAX_NAME_LENGTH);
+        }
+        function sanitizeBluff(text) {
+            return String(text || '').trim().slice(0, MAX_BLUFF_LENGTH);
+        }
+        // Trava contra clique duplo em ações assíncronas.
+        function beginBusy(key) {
+            if (state.busy[key]) return false;
+            state.busy[key] = true;
+            return true;
+        }
+        function endBusy(key) {
+            delete state.busy[key];
+        }
+        function isBusy(key) {
+            return !!state.busy[key];
+        }
+        function busyAttrs(key) {
+            return isBusy(key) ? 'disabled style="opacity:.55;pointer-events:none"' : '';
+        }
+
         function shuffleArray(arr) {
             const copy = [...arr];
             for (let i = copy.length - 1; i > 0; i--) {
@@ -321,7 +369,7 @@
                 if (raw) {
                     const parsed = JSON.parse(raw);
                     if (Array.isArray(parsed)) {
-                        state.players = parsed.map(p => ({ ...p, score: 0 }));
+                        state.players = parsed.map(p => ({ ...p, name: sanitizeName(p.name), avatar: validAvatar(p.avatar), score: 0 }));
                     }
                 }
             } catch (_) {}
@@ -386,7 +434,7 @@
                     <div class="flex items-center justify-between p-3 rounded-xl bg-slate-800/80 border border-slate-700/70">
                         <div class="flex items-center gap-2.5">
                             <span class="text-xs font-extrabold text-slate-400 w-5">#${idx + 1}</span>
-                            <span class="text-2xl">${p.avatar}</span>
+                            <span class="text-2xl">${safeAvatar(p.avatar)}</span>
                             <span class="font-bold text-sm text-white">${escapeHTML(p.name)}</span>
                         </div>
                         <span class="font-display font-extrabold text-indigo-300 text-base">${p.score || 0} pts</span>
@@ -437,12 +485,12 @@
 
         function addPlayer() {
             const input = document.getElementById('new-player-name');
-            const name = (input ? input.value : state.draftPlayerName).trim();
+            const name = sanitizeName(input ? input.value : state.draftPlayerName);
             if (!name) return;
             state.players.push({
                 id: 'p_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
                 name,
-                avatar: state.selectedAvatar || AVATARS[state.players.length % AVATARS.length],
+                avatar: validAvatar(state.selectedAvatar || AVATARS[state.players.length % AVATARS.length]),
                 score: 0
             });
             state.draftPlayerName = '';
@@ -495,7 +543,7 @@
 
         function submitLocalBluff() {
             const el = document.getElementById('bluff-input');
-            const text = (el ? el.value : state.draftBluffText).trim();
+            const text = sanitizeBluff(el ? el.value : state.draftBluffText);
             if (!text) return;
             const player = state.players[state.turnIndex];
             state.submissions.push({ playerId: player.id, text, isTruthValidated: false });
@@ -517,22 +565,26 @@
             render();
         }
 
-        function prepareVotingOptions() {
+        function buildVotingOptions(submissions, question) {
             const opts = [{
                 id: 'opt_official',
-                text: state.currentQuestion.a,
+                text: question ? question.a : '',
                 isOfficial: true,
                 authorIds: []
             }];
-            state.submissions.forEach((s, idx) => {
+            (submissions || []).forEach((sub, idx) => {
                 opts.push({
-                    id: 'opt_' + idx + '_' + s.playerId,
-                    text: s.text,
+                    id: 'opt_' + idx + '_' + sub.playerId,
+                    text: sub.text,
                     isOfficial: false,
-                    authorIds: [s.playerId]
+                    authorIds: [sub.playerId]
                 });
             });
-            state.votingOptions = shuffleArray(opts);
+            return shuffleArray(opts);
+        }
+
+        function prepareVotingOptions() {
+            state.votingOptions = buildVotingOptions(state.submissions, state.currentQuestion);
         }
 
         function castClassicVote(optionId) {
@@ -549,64 +601,101 @@
             render();
         }
 
-        function toggleTruthValidation(playerId) {
-            const sub = state.submissions.find(s => s.playerId === playerId);
+        async function toggleTruthValidation(playerId) {
+            if (state.online.enabled) {
+                if (!isMyTurnAsNarrator()) return;
+                try {
+                    const ref = getRoomRef(state.online.roomCode);
+                    await fbModules.runTransaction(fbDb, async (tx) => {
+                        const snap = await tx.get(ref);
+                        if (!snap.exists()) throw new Error('Sala não encontrada.');
+                        const data = snap.data();
+                        if (data.phase !== 'NARRATOR_PANEL') return;
+                        const subs = (data.submissions || []).map(sub =>
+                            sub.playerId === playerId ? { ...sub, isTruthValidated: !sub.isTruthValidated } : sub);
+                        tx.update(ref, { submissions: subs, updatedAt: Date.now() });
+                    });
+                    sfxClick();
+                } catch (e) {
+                    state.online.error = 'Não foi possível salvar a validação. Verifique sua conexão e tente de novo.';
+                    render();
+                }
+                return;
+            }
+            const sub = state.submissions.find(x => x.playerId === playerId);
             if (!sub) return;
             sub.isTruthValidated = !sub.isTruthValidated;
             sfxClick();
-            if (state.online.enabled && state.online.role === 'HOST') {
-                fbModules.updateDoc(getRoomRef(state.online.roomCode), {
-                    submissions: state.submissions,
-                    updatedAt: Date.now()
-                });
-            } else {
-                render();
-            }
+            render();
         }
 
-        function setNarratorVote(voterId, optionId) {
+        async function setNarratorVote(voterId, optionId) {
+            if (state.online.enabled) {
+                if (!isMyTurnAsNarrator()) return;
+                try {
+                    const ref = getRoomRef(state.online.roomCode);
+                    await fbModules.runTransaction(fbDb, async (tx) => {
+                        const snap = await tx.get(ref);
+                        if (!snap.exists()) throw new Error('Sala não encontrada.');
+                        const data = snap.data();
+                        if (data.phase !== 'NARRATOR_PANEL') return;
+                        if (voterId === data.currentNarratorId) return; // narrador não vota
+                        const votes = { ...(data.votes || {}) };
+                        if (!optionId) {
+                            delete votes[voterId];
+                        } else {
+                            const opt = (data.votingOptions || []).find(o => o.id === optionId);
+                            if (!opt) return;
+                            if (!opt.isOfficial && (opt.authorIds || []).includes(voterId)) return;
+                            votes[voterId] = optionId;
+                        }
+                        tx.update(ref, { votes, updatedAt: Date.now() });
+                    });
+                    sfxClick();
+                } catch (e) {
+                    state.online.error = 'Não foi possível salvar o voto. Verifique sua conexão e tente de novo.';
+                    render();
+                }
+                return;
+            }
             if (!optionId) delete state.votes[voterId];
             else state.votes[voterId] = optionId;
             sfxClick();
-            if (state.online.enabled && state.online.role === 'HOST') {
-                fbModules.updateDoc(getRoomRef(state.online.roomCode), {
-                    votes: state.votes,
-                    updatedAt: Date.now()
-                });
-            } else {
-                render();
-            }
+            render();
         }
 
-        function finalizeRound() {
+        // Calcula placar a partir de um retrato da partida (local ou da sala).
+        // Não conta blefe nem voto do narrador da rodada.
+        function computeRoundScores({ players, submissions, votes, votingOptions, narratorMode, currentNarratorId }) {
             const log = [];
+            const nextPlayers = (players || []).map(pl => ({ ...pl, score: pl.score || 0 }));
             const playerMap = {};
-            state.players.forEach(p => { playerMap[p.id] = p; });
+            nextPlayers.forEach(pl => { playerMap[pl.id] = pl; });
             let someoneGotTruth = false;
 
-            // +2 pts para quem acertou a resposta oficial (validado pelo grupo/narrador)
-            state.submissions.forEach(s => {
-                if (s.isTruthValidated && playerMap[s.playerId]) {
+            (submissions || []).forEach(sub => {
+                if (sub.playerId === currentNarratorId) return;
+                if (sub.isTruthValidated && playerMap[sub.playerId]) {
                     someoneGotTruth = true;
-                    playerMap[s.playerId].score = (playerMap[s.playerId].score || 0) + 2;
-                    log.push({ playerId: s.playerId, reason: 'Acertou na escrita', pts: 2 });
+                    playerMap[sub.playerId].score += 2;
+                    log.push({ playerId: sub.playerId, reason: 'Acertou na escrita', pts: 2 });
                 }
             });
 
-            // +2 pts para quem votou na oficial; +1 pt para quem enganou alguém
-            Object.entries(state.votes).forEach(([voterId, optId]) => {
-                const opt = state.votingOptions.find(o => o.id === optId);
+            Object.entries(votes || {}).forEach(([voterId, optId]) => {
+                if (voterId === currentNarratorId) return;
+                const opt = (votingOptions || []).find(o => o.id === optId);
                 if (!opt) return;
                 if (opt.isOfficial) {
                     someoneGotTruth = true;
                     if (playerMap[voterId]) {
-                        playerMap[voterId].score = (playerMap[voterId].score || 0) + 2;
+                        playerMap[voterId].score += 2;
                         log.push({ playerId: voterId, reason: 'Votou na resposta oficial', pts: 2 });
                     }
                 } else {
                     (opt.authorIds || []).forEach(authorId => {
-                        if (authorId !== voterId && playerMap[authorId]) {
-                            playerMap[authorId].score = (playerMap[authorId].score || 0) + 1;
+                        if (authorId !== voterId && authorId !== currentNarratorId && playerMap[authorId]) {
+                            playerMap[authorId].score += 1;
                             const voterName = playerMap[voterId] ? playerMap[voterId].name : 'Alguém';
                             log.push({ playerId: authorId, reason: `Enganou ${voterName}`, pts: 1 });
                         }
@@ -614,28 +703,57 @@
                 }
             });
 
-            // Pontuação do Narrador Rotativo: +2 pts se ninguém acertar a resposta oficial
-            if (state.online.enabled && state.online.roomData?.narratorMode === 'ROTATING') {
-                const narratorId = state.online.roomData.currentNarratorId;
-                if (!someoneGotTruth && narratorId && playerMap[narratorId]) {
-                    playerMap[narratorId].score = (playerMap[narratorId].score || 0) + 2;
-                    log.push({ playerId: narratorId, reason: 'Narrador (ninguém acertou!)', pts: 2 });
-                }
+            if (narratorMode === 'ROTATING' && !someoneGotTruth && currentNarratorId && playerMap[currentNarratorId]) {
+                playerMap[currentNarratorId].score += 2;
+                log.push({ playerId: currentNarratorId, reason: 'Narrador (ninguém acertou!)', pts: 2 });
             }
+            return { players: nextPlayers, log };
+        }
 
-            state.roundPointsLog = log;
-            sfxWin();
-
-            if (state.online.enabled && (state.online.role === 'HOST' || isMyTurnAsNarrator())) {
-                const isFinal = state.currentRound >= state.totalRounds;
-                fbModules.updateDoc(getRoomRef(state.online.roomCode), {
-                    players: state.players,
-                    roundPointsLog: log,
-                    phase: isFinal ? 'FINAL_RESULTS' : 'ROUND_RESULTS',
-                    updatedAt: Date.now()
-                });
-            } else {
-                state.screen = state.currentRound >= state.totalRounds ? 'FINAL_RESULTS' : 'ROUND_RESULTS';
+        async function finalizeRound() {
+            if (!beginBusy('finalize')) return;
+            render();
+            try {
+                if (state.online.enabled) {
+                    if (!isMyTurnAsNarrator()) return;
+                    const ref = getRoomRef(state.online.roomCode);
+                    let finalized = false;
+                    await fbModules.runTransaction(fbDb, async (tx) => {
+                        const snap = await tx.get(ref);
+                        if (!snap.exists()) throw new Error('Sala não encontrada.');
+                        const data = snap.data();
+                        if (data.phase !== 'NARRATOR_PANEL') return; // já finalizada (clique duplo)
+                        const { players, log } = computeRoundScores(data);
+                        const isFinal = (data.currentRound || 1) >= (data.totalRounds || 5);
+                        tx.update(ref, {
+                            players,
+                            roundPointsLog: log,
+                            phase: isFinal ? 'FINAL_RESULTS' : 'ROUND_RESULTS',
+                            updatedAt: Date.now()
+                        });
+                        finalized = true;
+                    });
+                    if (finalized) sfxWin();
+                } else {
+                    const { players, log } = computeRoundScores({
+                        players: state.players,
+                        submissions: state.submissions,
+                        votes: state.votes,
+                        votingOptions: state.votingOptions,
+                        narratorMode: null,
+                        currentNarratorId: null
+                    });
+                    state.players = players;
+                    state.roundPointsLog = log;
+                    sfxWin();
+                    state.screen = state.currentRound >= state.totalRounds ? 'FINAL_RESULTS' : 'ROUND_RESULTS';
+                }
+            } catch (e) {
+                if (state.online.enabled) {
+                    state.online.error = 'Não foi possível finalizar a rodada. Verifique sua conexão e tente de novo.';
+                }
+            } finally {
+                endBusy('finalize');
                 render();
             }
         }
@@ -716,11 +834,8 @@
 
         function isMyTurnAsNarrator() {
             const data = state.online.roomData;
-            if (!data) return false;
-            if (data.narratorMode === 'ROTATING') {
-                return data.currentNarratorId === state.online.myPlayerId;
-            }
-            return state.online.role === 'HOST';
+            if (!data || !state.online.myPlayerId) return false;
+            return data.currentNarratorId === state.online.myPlayerId;
         }
 
         function setOnlineNarratorMode(mode) {
@@ -729,96 +844,232 @@
             render();
         }
 
+        function setOnlineAvatar(avatar) {
+            state.online.myAvatar = validAvatar(avatar);
+            sfxClick();
+            render();
+        }
+
+        function saveOnlineRoom(code, name, avatar) {
+            const saved = { code, name: sanitizeName(name), avatar: validAvatar(avatar) };
+            state.online.savedRoom = saved;
+            try { localStorage.setItem(STORAGE_ONLINE_ROOM_KEY, JSON.stringify(saved)); } catch (_) {}
+        }
+
+        function loadSavedOnlineRoom() {
+            try {
+                const raw = localStorage.getItem(STORAGE_ONLINE_ROOM_KEY);
+                if (!raw) return;
+                const parsed = JSON.parse(raw);
+                if (parsed && typeof parsed.code === 'string' && parsed.code.trim()) {
+                    state.online.savedRoom = {
+                        code: parsed.code.trim().toUpperCase().slice(0, 4),
+                        name: sanitizeName(parsed.name),
+                        avatar: validAvatar(parsed.avatar)
+                    };
+                    if (!state.online.myName) state.online.myName = state.online.savedRoom.name;
+                    state.online.myAvatar = state.online.savedRoom.avatar;
+                    state.online.joinCodeInput = state.online.savedRoom.code;
+                }
+            } catch (_) {}
+        }
+
+        function clearSavedOnlineRoom() {
+            state.online.savedRoom = null;
+            try { localStorage.removeItem(STORAGE_ONLINE_ROOM_KEY); } catch (_) {}
+        }
+
+        function forgetSavedOnlineRoom() {
+            clearSavedOnlineRoom();
+            state.online.joinCodeInput = '';
+            sfxClick();
+            render();
+        }
+
+        // Volta para a tela inicial sem tocar no Firestore.
+        function resetOnlineLocal(message) {
+            if (state.online.unsubscribe) { state.online.unsubscribe(); state.online.unsubscribe = null; }
+            state.online.enabled = false;
+            state.online.role = null;
+            state.online.roomCode = '';
+            state.online.roomData = null;
+            state.online.myPlayerId = null;
+            state.online.statusText = '';
+            state.online.error = message || '';
+            state.draftBluffText = '';
+            state.screen = 'SETUP';
+            loadPlayers();
+            render();
+        }
+
         async function createOnlineRoom() {
+            if (!beginBusy('createRoom')) return;
             state.online.error = '';
             state.online.statusText = 'Criando sala...';
             render();
-            const ok = await initOnlineBackend();
-            if (!ok) { state.online.statusText = ''; render(); return; }
-
-            const code = generateRoomCode();
-            state.online.role = 'HOST';
-            state.online.roomCode = code;
-            state.online.enabled = true;
-            state.online.statusText = '';
-
             try {
-                await fbModules.setDoc(getRoomRef(code), {
-                    code,
-                    hostId: fbUser.uid,
-                    phase: 'LOBBY',
-                    narratorMode: state.online.narratorMode || 'FIXED',
-                    currentNarratorId: fbUser.uid,
-                    totalRounds: state.totalRounds,
-                    currentRound: 1,
-                    currentQuestion: null,
-                    players: [],
-                    submissions: [],
-                    votingOptions: [],
-                    votes: {},
-                    roundPointsLog: [],
-                    updatedAt: Date.now()
-                });
-                subscribeToRoom(code);
+                const ok = await initOnlineBackend();
+                if (!ok) return;
+                const hostName = sanitizeName(state.online.myName) || 'Anfitrião';
+                const hostAvatar = validAvatar(state.online.myAvatar);
+                state.online.myName = hostName;
+                state.online.myAvatar = hostAvatar;
+
+                let createdCode = null;
+                for (let attempt = 0; attempt < 8 && !createdCode; attempt++) {
+                    const code = generateRoomCode();
+                    try {
+                        await fbModules.runTransaction(fbDb, async (tx) => {
+                            const ref = getRoomRef(code);
+                            const snap = await tx.get(ref);
+                            if (snap.exists()) {
+                                const err = new Error('room-exists');
+                                err.code = 'room-exists';
+                                throw err;
+                            }
+                            tx.set(ref, {
+                                code,
+                                hostId: fbUser.uid,
+                                phase: 'LOBBY',
+                                closed: false,
+                                narratorMode: state.online.narratorMode || 'FIXED',
+                                currentNarratorId: fbUser.uid,
+                                totalRounds: state.totalRounds,
+                                currentRound: 1,
+                                currentQuestion: null,
+                                players: [{ id: fbUser.uid, name: hostName, avatar: hostAvatar, score: 0, joinedAt: Date.now() }],
+                                submissions: [],
+                                votingOptions: [],
+                                votes: {},
+                                roundPointsLog: [],
+                                updatedAt: Date.now()
+                            });
+                        });
+                        createdCode = code;
+                    } catch (e) {
+                        if (e && e.code === 'room-exists') continue; // colisão: sorteia outro
+                        throw e;
+                    }
+                }
+                if (!createdCode) {
+                    state.online.error = 'Não consegui gerar um código livre para a sala. Tente de novo.';
+                    return;
+                }
+                state.online.role = 'HOST';
+                state.online.roomCode = createdCode;
+                state.online.myPlayerId = fbUser.uid;
+                state.online.enabled = true;
+                saveOnlineRoom(createdCode, hostName, hostAvatar);
+                subscribeToRoom(createdCode);
                 state.screen = 'ONLINE_LOBBY';
                 sfxClick();
-                render();
             } catch (e) {
-                state.online.error = 'Erro ao criar a sala no Firestore.';
+                state.online.error = 'Erro ao criar a sala. Verifique sua conexão e tente de novo.';
+            } finally {
+                state.online.statusText = '';
+                endBusy('createRoom');
                 render();
             }
         }
 
-        async function joinOnlineRoom() {
+        async function joinOnlineRoom(isResume) {
+            if (!beginBusy('joinRoom')) return;
             const code = (state.online.joinCodeInput || '').trim().toUpperCase();
-            const name = (state.online.myName || '').trim();
-            if (code.length < 4) { state.online.error = 'Digite o código de 4 letras.'; render(); return; }
-            if (!name) { state.online.error = 'Digite seu nome.'; render(); return; }
-
-            state.online.error = '';
-            state.online.statusText = 'Entrando na sala...';
-            render();
-            const ok = await initOnlineBackend();
-            if (!ok) { state.online.statusText = ''; render(); return; }
-
+            const name = sanitizeName(state.online.myName);
             try {
-                const ref = getRoomRef(code);
-                const snap = await fbModules.getDoc(ref);
-                if (!snap.exists()) {
-                    state.online.error = `Sala "${code}" não encontrada.`;
-                    state.online.statusText = '';
-                    render();
-                    return;
-                }
-                const data = snap.data();
+                if (code.length < 4) { state.online.error = 'Digite o código de 4 letras.'; return; }
+                if (!name) { state.online.error = 'Digite seu nome.'; return; }
+                state.online.myName = name;
+                state.online.myAvatar = validAvatar(state.online.myAvatar);
+                state.online.error = '';
+                state.online.statusText = isResume ? 'Voltando para a sala...' : 'Entrando na sala...';
+                render();
+                const ok = await initOnlineBackend();
+                if (!ok) return;
+
                 const playerId = fbUser.uid;
-                const players = Array.isArray(data.players) ? [...data.players] : [];
-                if (!players.some(p => p.id === playerId)) {
-                    players.push({ id: playerId, name, avatar: state.online.myAvatar || '😎', score: 0 });
-                    await fbModules.updateDoc(ref, { players, updatedAt: Date.now() });
-                }
-                state.online.role = 'PLAYER';
+                const ref = getRoomRef(code);
+                let joinedRole = 'PLAYER';
+                await fbModules.runTransaction(fbDb, async (tx) => {
+                    const snap = await tx.get(ref);
+                    if (!snap.exists()) {
+                        const err = new Error('Sala não encontrada.');
+                        err.userMessage = `Sala "${code}" não encontrada.`;
+                        throw err;
+                    }
+                    const data = snap.data();
+                    if (data.closed || data.phase === 'ENDED') {
+                        const err = new Error('Sala encerrada.');
+                        err.userMessage = 'Esta sala já foi encerrada.';
+                        err.clearSaved = true;
+                        throw err;
+                    }
+                    const players = Array.isArray(data.players) ? [...data.players] : [];
+                    const existingIdx = players.findIndex(pl => pl.id === playerId);
+                    const alreadyIn = existingIdx >= 0;
+                    if (!alreadyIn && data.phase !== 'LOBBY') {
+                        const err = new Error('Partida em andamento.');
+                        err.userMessage = 'A partida já começou nesta sala. Peça para o mestre esperar você na próxima ou crie uma nova sala.';
+                        throw err;
+                    }
+                    if (alreadyIn) {
+                        players[existingIdx] = { ...players[existingIdx], name, avatar: state.online.myAvatar };
+                    } else {
+                        players.push({ id: playerId, name, avatar: state.online.myAvatar, score: 0, joinedAt: Date.now() });
+                    }
+                    joinedRole = data.hostId === playerId ? 'HOST' : 'PLAYER';
+                    tx.update(ref, { players, updatedAt: Date.now() });
+                });
+                state.online.role = joinedRole;
                 state.online.roomCode = code;
                 state.online.myPlayerId = playerId;
                 state.online.enabled = true;
-                state.online.statusText = '';
                 state.draftBluffText = '';
+                saveOnlineRoom(code, name, state.online.myAvatar);
                 subscribeToRoom(code);
                 sfxClick();
             } catch (e) {
-                state.online.error = 'Erro ao entrar na sala.';
+                if (e && e.clearSaved) clearSavedOnlineRoom();
+                state.online.error = (e && e.userMessage) || 'Erro ao entrar na sala. Verifique sua conexão e tente de novo.';
+            } finally {
                 state.online.statusText = '';
+                endBusy('joinRoom');
                 render();
             }
+        }
+
+        function resumeSavedOnlineRoom() {
+            const saved = state.online.savedRoom;
+            if (!saved) return;
+            state.online.joinCodeInput = saved.code;
+            state.online.myName = saved.name || state.online.myName;
+            state.online.myAvatar = validAvatar(saved.avatar);
+            joinOnlineRoom(true);
         }
 
         function subscribeToRoom(code) {
             if (state.online.unsubscribe) state.online.unsubscribe();
             state.online.unsubscribe = fbModules.onSnapshot(getRoomRef(code), (snap) => {
-                if (!snap.exists()) return;
+                if (!snap.exists()) {
+                    clearSavedOnlineRoom();
+                    resetOnlineLocal('Esta sala não existe mais.');
+                    return;
+                }
                 const data = snap.data();
+                if (data.closed || data.phase === 'ENDED') {
+                    clearSavedOnlineRoom();
+                    resetOnlineLocal('A sala foi encerrada.');
+                    return;
+                }
+                const players = Array.isArray(data.players) ? data.players : [];
+                if (state.online.myPlayerId && !players.some(pl => pl.id === state.online.myPlayerId)) {
+                    clearSavedOnlineRoom();
+                    resetOnlineLocal('Você não está mais nesta sala.');
+                    return;
+                }
                 state.online.roomData = data;
-                state.players = data.players || [];
+                state.online.role = data.hostId === state.online.myPlayerId ? 'HOST' : 'PLAYER';
+                state.players = players;
                 state.currentRound = data.currentRound || 1;
                 state.totalRounds = data.totalRounds || 5;
                 state.currentQuestion = data.currentQuestion || null;
@@ -827,9 +1078,7 @@
                 state.votes = data.votes || {};
                 state.roundPointsLog = data.roundPointsLog || [];
 
-                const iAmNarrator = data.narratorMode === 'ROTATING'
-                    ? data.currentNarratorId === state.online.myPlayerId
-                    : state.online.role === 'HOST';
+                const iAmNarrator = data.currentNarratorId === state.online.myPlayerId;
 
                 if (data.phase === 'LOBBY') {
                     state.screen = state.online.role === 'HOST' ? 'ONLINE_LOBBY' : 'ONLINE_PLAYER_WAIT';
@@ -837,7 +1086,7 @@
                     if (iAmNarrator) {
                         state.screen = 'ONLINE_LOBBY';
                     } else {
-                        const sent = (data.submissions || []).some(s => s.playerId === state.online.myPlayerId);
+                        const sent = (data.submissions || []).some(sub => sub.playerId === state.online.myPlayerId);
                         state.screen = sent ? 'ONLINE_PLAYER_WAIT' : 'ONLINE_PLAYER_INPUT';
                     }
                 } else if (data.phase === 'NARRATOR_PANEL') {
@@ -848,76 +1097,195 @@
                     state.screen = 'FINAL_RESULTS';
                 }
                 render();
+            }, (err) => {
+                state.online.error = 'A conexão com a sala foi interrompida. Verifique sua internet; se persistir, saia e volte para a sala.';
+                render();
             });
         }
 
-        function leaveOnlineRoom() {
-            if (state.online.unsubscribe) { state.online.unsubscribe(); state.online.unsubscribe = null; }
-            state.online.enabled = false;
-            state.online.role = null;
-            state.online.roomCode = '';
-            state.online.roomData = null;
-            state.online.error = '';
-            state.screen = 'SETUP';
-            render();
+        async function leaveOnlineRoom() {
+            if (!beginBusy('leaveRoom')) return;
+            const code = state.online.roomCode;
+            const myId = state.online.myPlayerId;
+            try {
+                if (state.online.enabled && code && myId && fbDb && fbModules) {
+                    const ref = getRoomRef(code);
+                    await fbModules.runTransaction(fbDb, async (tx) => {
+                        const snap = await tx.get(ref);
+                        if (!snap.exists()) return;
+                        const data = snap.data();
+                        const players = (data.players || []).filter(pl => pl.id !== myId);
+                        if (players.length === 0) {
+                            tx.update(ref, {
+                                players: [],
+                                hostId: null,
+                                currentNarratorId: null,
+                                phase: 'ENDED',
+                                closed: true,
+                                updatedAt: Date.now()
+                            });
+                            return;
+                        }
+                        const updates = { players, updatedAt: Date.now() };
+                        // Novo host: jogador restante mais antigo (ordem de entrada).
+                        if (data.hostId === myId) updates.hostId = players[0].id;
+                        const newHostId = updates.hostId || data.hostId;
+                        // Se o narrador saiu no meio da rodada, a narração passa
+                        // para o host (ou novo host); o blefe dele é descartado
+                        // para não vazar a resposta que ele agora conhece.
+                        if (data.currentNarratorId === myId && (data.phase === 'INPUT' || data.phase === 'NARRATOR_PANEL')) {
+                            updates.currentNarratorId = players.some(pl => pl.id === newHostId) ? newHostId : players[0].id;
+                        }
+                        if (data.phase === 'INPUT') {
+                            updates.submissions = (data.submissions || []).filter(sub =>
+                                sub.playerId !== myId && sub.playerId !== updates.currentNarratorId);
+                        }
+                        if (data.phase === 'NARRATOR_PANEL' && updates.currentNarratorId) {
+                            updates.votingOptions = (data.votingOptions || []).filter(opt =>
+                                opt.isOfficial || !(opt.authorIds || []).includes(updates.currentNarratorId));
+                        }
+                        if (data.votes && Object.prototype.hasOwnProperty.call(data.votes, myId)) {
+                            const votes = { ...data.votes };
+                            delete votes[myId];
+                            updates.votes = votes;
+                        }
+                        tx.update(ref, updates);
+                    });
+                }
+            } catch (e) {
+                // Melhor esforço: mesmo sem conseguir avisar a sala (ex.: sem
+                // internet), a pessoa não fica presa na tela da sala.
+            } finally {
+                clearSavedOnlineRoom();
+                endBusy('leaveRoom');
+                resetOnlineLocal('');
+            }
         }
 
         async function hostStartOnlineRound() {
             if (!state.online.enabled || state.online.role !== 'HOST') return;
-            const players = state.online.roomData?.players || [];
-            if (players.length < 2) {
-                state.online.error = 'Precisa de pelo menos 2 jogadores na sala!';
-                render();
-                return;
-            }
+            if (!beginBusy('startRound')) return;
             state.online.error = '';
-            const q = pickNextQuestion();
-            const nextRound = state.online.roomData.phase === 'LOBBY' ? 1 : (state.online.roomData.currentRound || 1) + 1;
-            const isRotating = state.online.roomData.narratorMode === 'ROTATING';
-            const nextNarratorId = isRotating
-                ? players[(nextRound - 1) % players.length].id
-                : state.online.roomData.hostId;
-
-            await fbModules.updateDoc(getRoomRef(state.online.roomCode), {
-                phase: 'INPUT',
-                currentRound: nextRound,
-                currentNarratorId: nextNarratorId,
-                currentQuestion: q,
-                submissions: [],
-                votingOptions: [],
-                votes: {},
-                roundPointsLog: [],
-                updatedAt: Date.now()
-            });
-            sfxClick();
+            render();
+            try {
+                const knownPlayers = state.online.roomData?.players || [];
+                if (knownPlayers.length < 3) {
+                    state.online.error = 'Precisa de pelo menos 3 pessoas na sala (incluindo você) para começar!';
+                    return;
+                }
+                const q = pickNextQuestion();
+                const ref = getRoomRef(state.online.roomCode);
+                let started = false;
+                await fbModules.runTransaction(fbDb, async (tx) => {
+                    const snap = await tx.get(ref);
+                    if (!snap.exists()) throw new Error('Sala não encontrada.');
+                    const data = snap.data();
+                    if (data.hostId !== state.online.myPlayerId) return;
+                    if (data.phase !== 'LOBBY' && data.phase !== 'ROUND_RESULTS') return;
+                    const players = data.players || [];
+                    if (players.length < 3) {
+                        const err = new Error('Jogadores insuficientes.');
+                        err.userMessage = 'Precisa de pelo menos 3 pessoas na sala (incluindo você) para começar!';
+                        throw err;
+                    }
+                    const nextRound = data.phase === 'LOBBY' ? 1 : (data.currentRound || 1) + 1;
+                    const nextNarratorId = data.narratorMode === 'ROTATING'
+                        ? players[(nextRound - 1) % players.length].id
+                        : data.hostId;
+                    tx.update(ref, {
+                        phase: 'INPUT',
+                        currentRound: nextRound,
+                        currentNarratorId: nextNarratorId,
+                        currentQuestion: q,
+                        submissions: [],
+                        votingOptions: [],
+                        votes: {},
+                        roundPointsLog: [],
+                        updatedAt: Date.now()
+                    });
+                    started = true;
+                });
+                if (started) sfxClick();
+            } catch (e) {
+                state.online.error = (e && e.userMessage) || 'Não foi possível iniciar a rodada. Verifique sua conexão e tente de novo.';
+            } finally {
+                endBusy('startRound');
+                render();
+            }
         }
 
         async function submitOnlineBluff() {
+            if (!beginBusy('submitBluff')) return;
             const el = document.getElementById('online-bluff-input');
-            const text = (el ? el.value : state.draftBluffText || '').trim();
-            if (!text) return;
-            const ref = getRoomRef(state.online.roomCode);
-            const snap = await fbModules.getDoc(ref);
-            if (!snap.exists()) return;
-            const data = snap.data();
-            const subs = Array.isArray(data.submissions) ? [...data.submissions] : [];
-            if (!subs.some(s => s.playerId === state.online.myPlayerId)) {
-                subs.push({ playerId: state.online.myPlayerId, text, isTruthValidated: false });
-                await fbModules.updateDoc(ref, { submissions: subs, updatedAt: Date.now() });
+            const text = sanitizeBluff(el ? el.value : state.draftBluffText || '');
+            try {
+                if (!text) return;
+                state.online.error = '';
+                render();
+                const ref = getRoomRef(state.online.roomCode);
+                await fbModules.runTransaction(fbDb, async (tx) => {
+                    const snap = await tx.get(ref);
+                    if (!snap.exists()) throw new Error('Sala não encontrada.');
+                    const data = snap.data();
+                    if (data.phase !== 'INPUT') {
+                        const err = new Error('Fase inválida.');
+                        err.userMessage = 'O envio de blefes já foi encerrado nesta rodada.';
+                        throw err;
+                    }
+                    if (data.currentNarratorId === state.online.myPlayerId) {
+                        const err = new Error('Narrador não envia.');
+                        err.userMessage = 'Você é o narrador desta rodada e não envia blefe.';
+                        throw err;
+                    }
+                    if (!(data.players || []).some(pl => pl.id === state.online.myPlayerId)) {
+                        const err = new Error('Fora da sala.');
+                        err.userMessage = 'Você não está mais nesta sala.';
+                        throw err;
+                    }
+                    const subs = Array.isArray(data.submissions) ? [...data.submissions] : [];
+                    if (subs.some(sub => sub.playerId === state.online.myPlayerId)) return; // já enviou
+                    subs.push({ playerId: state.online.myPlayerId, text, isTruthValidated: false });
+                    tx.update(ref, { submissions: subs, updatedAt: Date.now() });
+                });
+                state.draftBluffText = '';
+                sfxClick();
+            } catch (e) {
+                state.online.error = (e && e.userMessage) || 'Não foi possível enviar seu blefe. Verifique sua conexão e tente de novo.';
+            } finally {
+                endBusy('submitBluff');
+                render();
             }
-            state.draftBluffText = '';
-            sfxClick();
         }
 
         async function hostOpenNarratorPanel() {
-            prepareVotingOptions();
-            await fbModules.updateDoc(getRoomRef(state.online.roomCode), {
-                phase: 'NARRATOR_PANEL',
-                votingOptions: state.votingOptions,
-                votes: {},
-                updatedAt: Date.now()
-            });
-            sfxReveal();
+            if (!isMyTurnAsNarrator()) return;
+            if (!beginBusy('openPanel')) return;
+            state.online.error = '';
+            render();
+            try {
+                const ref = getRoomRef(state.online.roomCode);
+                let opened = false;
+                await fbModules.runTransaction(fbDb, async (tx) => {
+                    const snap = await tx.get(ref);
+                    if (!snap.exists()) throw new Error('Sala não encontrada.');
+                    const data = snap.data();
+                    if (data.phase !== 'INPUT') return;
+                    if (data.currentNarratorId !== state.online.myPlayerId) return;
+                    tx.update(ref, {
+                        phase: 'NARRATOR_PANEL',
+                        votingOptions: buildVotingOptions(data.submissions || [], data.currentQuestion),
+                        votes: {},
+                        updatedAt: Date.now()
+                    });
+                    opened = true;
+                });
+                if (opened) sfxReveal();
+            } catch (e) {
+                state.online.error = 'Não foi possível abrir o painel. Verifique sua conexão e tente de novo.';
+            } finally {
+                endBusy('openPanel');
+                render();
+            }
         }
 
         function copyRoomCode() {
@@ -1005,10 +1373,27 @@
                             <div class="p-4 rounded-2xl bg-emerald-950/30 border border-emerald-500/40 space-y-4">
                                 ${state.online.error ? `<div class="p-2.5 rounded-xl bg-rose-500/20 border border-rose-500/50 text-rose-200 text-xs font-semibold">${escapeHTML(state.online.error)}</div>` : ''}
                                 ${state.online.statusText ? `<div class="p-2.5 rounded-xl bg-indigo-500/20 text-indigo-200 text-xs font-semibold">${escapeHTML(state.online.statusText)}</div>` : ''}
+                                ${state.online.savedRoom ? `
+                                    <div class="p-3 rounded-xl bg-cyan-500/15 border border-cyan-400/40 flex items-center justify-between gap-2">
+                                        <span class="text-xs font-bold text-cyan-100">Sala ${escapeHTML(state.online.savedRoom.code)} em andamento neste aparelho</span>
+                                        <span class="flex gap-1.5 shrink-0">
+                                            <button type="button" onclick="resumeSavedOnlineRoom()" ${busyAttrs('joinRoom')} class="px-3 py-2 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-xs font-bold text-white">Voltar para a sala ${escapeHTML(state.online.savedRoom.code)}</button>
+                                            <button type="button" onclick="forgetSavedOnlineRoom()" class="px-2.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-300">Esquecer</button>
+                                        </span>
+                                    </div>
+                                ` : ''}
 
                                 <div>
                                     <h3 class="text-sm font-bold text-white mb-1">🎙️ Sou o Mestre da Rodada</h3>
                                     <p class="text-xs text-slate-300 mb-2">Escolha como será o narrador na partida online:</p>
+                                    <div class="flex gap-2 mb-2.5">
+                                        <input type="text" maxlength="${MAX_NAME_LENGTH}" placeholder="Seu nome" value="${escapeHTML(state.online.myName)}"
+                                            oninput="state.online.myName = this.value"
+                                            class="flex-1 px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-sm focus:border-emerald-500 focus:outline-none">
+                                        <div class="flex flex-wrap items-center gap-1 max-w-[220px]">
+                                            ${AVATARS.map(a => `<button type="button" onclick="setOnlineAvatar('${a}')" class="w-9 h-9 rounded-lg text-lg ${state.online.myAvatar === a ? 'bg-emerald-600/40 border border-emerald-400' : 'bg-slate-900 border border-slate-700'}">${a}</button>`).join('')}
+                                        </div>
+                                    </div>
                                     <div class="grid grid-cols-2 gap-2 mb-2.5">
                                         <button type="button" onclick="setOnlineNarratorMode('FIXED')"
                                             class="py-2 px-2 rounded-xl border text-xs font-bold transition ${state.online.narratorMode === 'FIXED' ? 'bg-emerald-600/30 border-emerald-400 text-white' : 'bg-slate-900 border-slate-700 text-slate-400'}">
@@ -1019,7 +1404,7 @@
                                             🔄 1 por Rodada
                                         </button>
                                     </div>
-                                    <button type="button" onclick="createOnlineRoom()" class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 font-bold text-white text-sm transition">
+                                    <button type="button" onclick="createOnlineRoom()" ${busyAttrs('createRoom')} class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 font-bold text-white text-sm transition">
                                         Criar Nova Sala Online 🚀
                                     </button>
                                 </div>
@@ -1027,14 +1412,14 @@
                                 <div class="border-t border-slate-700/70 pt-3">
                                     <h3 class="text-sm font-bold text-white mb-2">📱 Sou Jogador</h3>
                                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-2">
-                                        <input type="text" placeholder="Seu nome" value="${escapeHTML(state.online.myName)}"
+                                        <input type="text" maxlength="${MAX_NAME_LENGTH}" placeholder="Seu nome" value="${escapeHTML(state.online.myName)}"
                                             oninput="state.online.myName = this.value"
                                             class="px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-sm focus:border-emerald-500 focus:outline-none">
                                         <input type="text" maxlength="4" placeholder="Código (ex: BLF4)" value="${escapeHTML(state.online.joinCodeInput)}"
                                             oninput="state.online.joinCodeInput = this.value.toUpperCase()"
                                             class="px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-sm uppercase tracking-widest font-bold focus:border-emerald-500 focus:outline-none">
                                     </div>
-                                    <button type="button" onclick="joinOnlineRoom()" class="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 font-bold text-white text-sm transition">
+                                    <button type="button" onclick="joinOnlineRoom(false)" ${busyAttrs('joinRoom')} class="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 font-bold text-white text-sm transition">
                                         Entrar na Sala
                                     </button>
                                 </div>
@@ -1043,7 +1428,7 @@
                             <!-- Cadastro de Jogadores Local -->
                             <div class="space-y-3">
                                 <div class="flex gap-2">
-                                    <input id="new-player-name" type="text" placeholder="Nome do jogador..."
+                                    <input id="new-player-name" type="text" maxlength="${MAX_NAME_LENGTH}" placeholder="Nome do jogador..."
                                         value="${escapeHTML(state.draftPlayerName)}"
                                         oninput="state.draftPlayerName = this.value"
                                         onkeydown="if(event.key==='Enter') addPlayer()"
@@ -1061,10 +1446,10 @@
                                     ` : state.players.map(p => `
                                         <div class="flex items-center justify-between p-2.5 rounded-xl bg-slate-800/70 border border-slate-700/60">
                                             <div class="flex items-center gap-2.5">
-                                                <span class="text-2xl">${p.avatar}</span>
+                                                <span class="text-2xl">${safeAvatar(p.avatar)}</span>
                                                 <span class="font-bold text-sm text-white">${escapeHTML(p.name)}</span>
                                             </div>
-                                            <button type="button" onclick="removePlayer('${p.id}')" class="px-2.5 py-1 rounded-lg bg-slate-700/70 hover:bg-rose-600 text-xs text-slate-200">✕</button>
+                                            <button type="button" onclick="removePlayer('${escapeJSArg(p.id)}')" class="px-2.5 py-1 rounded-lg bg-slate-700/70 hover:bg-rose-600 text-xs text-slate-200">✕</button>
                                         </div>
                                     `).join('')}
                                 </div>
@@ -1104,7 +1489,10 @@
                 const players = room.players || [];
                 const subs = room.submissions || [];
                 const isInput = room.phase === 'INPUT';
-                const allSent = players.length > 0 && subs.length >= players.length;
+                const expectedSenders = players.filter(pl => pl.id !== room.currentNarratorId);
+                const allSent = expectedSenders.length > 0 && expectedSenders.every(pl => subs.some(sub => sub.playerId === pl.id));
+                const iAmHost = state.online.role === 'HOST';
+                const iAmNarrator = room.currentNarratorId === state.online.myPlayerId;
 
                 container.innerHTML = `
                     <div class="glass-card rounded-3xl p-5 sm:p-7 animate-pop space-y-5">
@@ -1125,19 +1513,23 @@
                         ` : ''}
                         <div class="space-y-2 max-h-56 overflow-y-auto custom-scrollbar pr-1">
                             ${players.length === 0 ? `<p class="text-center text-xs text-slate-400 py-6 bg-slate-900/40 rounded-2xl">Aguardando jogadores...</p>` : players.map(p => {
-                                const sent = subs.some(s => s.playerId === p.id);
+                                const sent = subs.some(sub => sub.playerId === p.id);
+                                const isNarrator = p.id === room.currentNarratorId;
+                                const status = !isInput ? 'Pronto' : isNarrator ? '🎙️ Narrador' : sent ? '✓ Enviou' : 'Pensando...';
                                 return `<div class="flex items-center justify-between p-3 rounded-xl bg-slate-800/70 border border-slate-700/60">
-                                    <div class="flex items-center gap-2.5"><span class="text-2xl">${p.avatar}</span><span class="font-bold text-sm text-white">${escapeHTML(p.name)}</span></div>
-                                    <span class="text-xs font-bold px-2 py-1 rounded-lg ${isInput ? (sent ? 'bg-emerald-500/20 text-emerald-300' : 'bg-slate-700 text-slate-400') : 'text-emerald-400'}">${isInput ? (sent ? '✓ Enviou' : 'Pensando...') : 'Pronto'}</span>
+                                    <div class="flex items-center gap-2.5"><span class="text-2xl">${safeAvatar(p.avatar)}</span><span class="font-bold text-sm text-white">${escapeHTML(p.name)}${p.id === room.hostId ? ' 👑' : ''}</span></div>
+                                    <span class="text-xs font-bold px-2 py-1 rounded-lg ${isInput && sent && !isNarrator ? 'bg-emerald-500/20 text-emerald-300' : isInput && !isNarrator ? 'bg-slate-700 text-slate-400' : 'text-emerald-400'}">${status}</span>
                                 </div>`;
                             }).join('')}
                         </div>
                         <div class="space-y-2">
-                            ${!isInput
-                                ? `<button onclick="hostStartOnlineRound()" class="w-full py-4 rounded-2xl btn-primary font-display font-bold text-lg text-white">Iniciar Rodada ${room.phase === 'LOBBY' ? 1 : (room.currentRound || 1) + 1} 🚀</button>`
-                                : `<button onclick="hostOpenNarratorPanel()" class="w-full py-4 rounded-2xl btn-primary font-display font-bold text-lg text-white">${allSent ? 'Abrir Painel do Mestre 🎙️' : 'Encerrar Envio e Abrir Painel 🎙️'}</button>`
+                            ${!isInput && iAmHost
+                                ? `<button onclick="hostStartOnlineRound()" ${busyAttrs('startRound')} class="w-full py-4 rounded-2xl btn-primary font-display font-bold text-lg text-white">Iniciar Rodada ${room.phase === 'LOBBY' ? 1 : (room.currentRound || 1) + 1} 🚀</button>`
+                                : isInput && iAmNarrator
+                                    ? `<button onclick="hostOpenNarratorPanel()" ${busyAttrs('openPanel')} class="w-full py-4 rounded-2xl btn-primary font-display font-bold text-lg text-white">${allSent ? 'Abrir Painel do Narrador 🎙️' : 'Encerrar Envio e Abrir Painel 🎙️'}</button>`
+                                    : `<p class="text-center text-xs text-slate-400">Aguardando o mestre...</p>`
                             }
-                            <button onclick="leaveOnlineRoom()" class="w-full py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-300">Sair da Sala</button>
+                            <button onclick="leaveOnlineRoom()" ${busyAttrs('leaveRoom')} class="w-full py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-300">Sair da Sala</button>
                         </div>
                     </div>
                 `;
@@ -1152,10 +1544,12 @@
                             <span class="inline-block px-3 py-1 rounded-full bg-indigo-500/20 text-indigo-300 text-xs font-bold uppercase mb-2">Sala ${escapeHTML(state.online.roomCode)}</span>
                             <p class="font-display text-lg sm:text-xl font-bold text-white">${escapeHTML(q.q)}</p>
                         </div>
-                        <textarea id="online-bluff-input" rows="4" placeholder="Escreva seu blefe (ou a resposta real)..."
+                        ${state.online.error ? `<div class="p-2.5 rounded-xl bg-rose-500/20 border border-rose-500/50 text-rose-200 text-xs font-semibold">${escapeHTML(state.online.error)}</div>` : ''}
+                        <textarea id="online-bluff-input" rows="4" maxlength="${MAX_BLUFF_LENGTH}" placeholder="Escreva seu blefe (ou a resposta real)..."
                             oninput="state.draftBluffText = this.value"
                             class="w-full p-3.5 rounded-2xl bg-slate-900 border border-slate-700 text-white text-sm focus:border-indigo-500 focus:outline-none resize-none">${escapeHTML(state.draftBluffText)}</textarea>
-                        <button onclick="submitOnlineBluff()" class="w-full py-4 rounded-2xl btn-primary font-display font-bold text-lg text-white">Enviar Blefe Secreto 🤫</button>
+                        <button onclick="submitOnlineBluff()" ${busyAttrs('submitBluff')} class="w-full py-4 rounded-2xl btn-primary font-display font-bold text-lg text-white">Enviar Blefe Secreto 🤫</button>
+                        <button onclick="leaveOnlineRoom()" ${busyAttrs('leaveRoom')} class="w-full py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-300">Sair da Sala</button>
                     </div>
                 `;
                 return;
@@ -1173,7 +1567,8 @@
                         <div class="text-5xl mb-4 animate-bounce">⏳</div>
                         <h2 class="font-display text-2xl font-bold text-white mb-2">Aguardando o Mestre</h2>
                         <p class="text-sm text-slate-300 mb-6">${msg}</p>
-                        <button onclick="leaveOnlineRoom()" class="px-5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-300">Sair da Sala</button>
+                        ${state.online.error ? `<div class="p-2.5 rounded-xl bg-rose-500/20 border border-rose-500/50 text-rose-200 text-xs font-semibold mb-4">${escapeHTML(state.online.error)}</div>` : ''}
+                        <button onclick="leaveOnlineRoom()" ${busyAttrs('leaveRoom')} class="px-5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-300">Sair da Sala</button>
                     </div>
                 `;
                 return;
@@ -1185,7 +1580,7 @@
                 const isVote = state.screen === 'PASS_VOTE';
                 container.innerHTML = `
                     <div class="glass-card rounded-3xl p-7 text-center animate-pop">
-                        <div class="text-6xl mb-3">${p.avatar}</div>
+                        <div class="text-6xl mb-3">${safeAvatar(p.avatar)}</div>
                         <h2 class="font-display text-2xl font-extrabold text-white mb-1">Passe para ${escapeHTML(p.name)}</h2>
                         <p class="text-sm text-slate-300 mb-6">${isVote ? 'Hora de votar sem deixar os outros verem!' : 'Escreva seu blefe em segredo!'}</p>
                         <button onclick="state.screen='${isVote ? 'VOTE' : 'INPUT'}'; sfxClick(); render();" class="w-full py-4 rounded-2xl btn-primary font-display font-bold text-lg text-white">
@@ -1201,10 +1596,10 @@
                 container.innerHTML = `
                     <div class="glass-card rounded-3xl p-5 sm:p-7 animate-pop space-y-4">
                         <div class="flex items-center gap-2 text-xs font-bold text-indigo-300">
-                            <span>${p.avatar}</span> ${escapeHTML(p.name)} • Rodada ${state.currentRound}/${state.totalRounds}
+                            <span>${safeAvatar(p.avatar)}</span> ${escapeHTML(p.name)} • Rodada ${state.currentRound}/${state.totalRounds}
                         </div>
                         <p class="font-display text-lg sm:text-xl font-bold text-white leading-snug">${escapeHTML(state.currentQuestion.q)}</p>
-                        <textarea id="bluff-input" rows="4" placeholder="Invente um blefe convincente..."
+                        <textarea id="bluff-input" rows="4" maxlength="${MAX_BLUFF_LENGTH}" placeholder="Invente um blefe convincente..."
                             oninput="state.draftBluffText = this.value"
                             class="w-full p-3.5 rounded-2xl bg-slate-900 border border-slate-700 text-white text-sm focus:border-indigo-500 focus:outline-none resize-none">${escapeHTML(state.draftBluffText)}</textarea>
                         <button onclick="submitLocalBluff()" class="w-full py-4 rounded-2xl btn-primary font-display font-bold text-lg text-white">
@@ -1219,12 +1614,12 @@
                 const voter = state.players[state.turnIndex];
                 container.innerHTML = `
                     <div class="glass-card rounded-3xl p-5 sm:p-7 animate-pop space-y-4">
-                        <div class="text-xs font-bold text-indigo-300">${voter.avatar} ${escapeHTML(voter.name)}, qual é a verdadeira?</div>
+                        <div class="text-xs font-bold text-indigo-300">${safeAvatar(voter.avatar)} ${escapeHTML(voter.name)}, qual é a verdadeira?</div>
                         <p class="font-display text-base sm:text-lg font-bold text-white">${escapeHTML(state.currentQuestion.q)}</p>
                         <div class="space-y-2">
                             ${state.votingOptions.map(opt => {
                                 const isOwn = !opt.isOfficial && (opt.authorIds || []).includes(voter.id);
-                                return `<button type="button" onclick="castClassicVote('${opt.id}')" ${isOwn ? 'disabled' : ''}
+                                return `<button type="button" onclick="castClassicVote('${escapeJSArg(opt.id)}')" ${isOwn ? 'disabled' : ''}
                                     class="w-full p-3.5 rounded-2xl border text-left text-sm transition ${isOwn
                                         ? 'bg-slate-900/40 border-slate-800 text-slate-500 cursor-not-allowed'
                                         : 'bg-slate-800/80 border-slate-700 hover:border-indigo-500 text-white'}">
@@ -1239,8 +1634,12 @@
 
             // PAINEL DO NARRADOR (Local e Online)
             if (state.screen === 'NARRATOR_PANEL') {
+                const voters = state.online.enabled
+                    ? state.players.filter(pl => pl.id !== (state.online.roomData || {}).currentNarratorId)
+                    : state.players;
                 container.innerHTML = `
                     <div class="glass-card rounded-3xl p-5 sm:p-7 animate-pop space-y-5">
+                        ${state.online.enabled && state.online.error ? `<div class="p-2.5 rounded-xl bg-rose-500/20 border border-rose-500/50 text-rose-200 text-xs font-semibold">${escapeHTML(state.online.error)}</div>` : ''}
                         <div>
                             <span class="text-[11px] uppercase font-bold text-emerald-400">🎙️ Painel do Narrador • Resposta Oficial</span>
                             <p class="font-display text-lg font-bold text-white mt-1">${escapeHTML(state.currentQuestion.q)}</p>
@@ -1254,12 +1653,12 @@
                             <div class="space-y-2">
                                 ${state.submissions.map(s => {
                                     const p = state.players.find(pl => pl.id === s.playerId);
-                                    return `<button type="button" onclick="toggleTruthValidation('${s.playerId}')"
+                                    return `<button type="button" onclick="toggleTruthValidation('${escapeJSArg(s.playerId)}')"
                                         class="w-full p-3 rounded-xl border text-left flex items-center justify-between gap-2 transition ${s.isTruthValidated
                                             ? 'bg-emerald-600/20 border-emerald-500 text-white'
                                             : 'bg-slate-800/70 border-slate-700 text-slate-300'}">
                                         <div>
-                                            <span class="text-xs font-bold block">${p ? p.avatar + ' ' + escapeHTML(p.name) : 'Jogador'}</span>
+                                            <span class="text-xs font-bold block">${p ? safeAvatar(p.avatar) + ' ' + escapeHTML(p.name) : 'Jogador'}</span>
                                             <span class="text-xs opacity-90">${escapeHTML(s.text)}</span>
                                         </div>
                                         <span class="text-xs font-bold shrink-0">${s.isTruthValidated ? '✅ Valeu' : 'Marcar'}</span>
@@ -1271,17 +1670,17 @@
                         <div>
                             <h3 class="text-xs font-bold uppercase text-slate-300 mb-2">2. Registre os votos de cada jogador</h3>
                             <div class="space-y-2">
-                                ${state.players.map(p => `
+                                ${voters.map(p => `
                                     <div class="p-2.5 rounded-xl bg-slate-800/70 border border-slate-700/60 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                                        <span class="font-bold text-sm text-white">${p.avatar} ${escapeHTML(p.name)}</span>
-                                        <select onchange="setNarratorVote('${p.id}', this.value)"
+                                        <span class="font-bold text-sm text-white">${safeAvatar(p.avatar)} ${escapeHTML(p.name)}</span>
+                                        <select onchange="setNarratorVote('${escapeJSArg(p.id)}', this.value)"
                                             class="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-2 text-xs text-white max-w-full sm:max-w-[65%]">
                                             <option value="">-- Escolha o voto --</option>
                                             ${state.votingOptions.map((opt, idx) => {
                                                 const isOwn = !opt.isOfficial && (opt.authorIds || []).includes(p.id);
                                                 if (isOwn) return '';
                                                 const label = (idx + 1) + ') ' + opt.text.slice(0, 45) + (opt.text.length > 45 ? '...' : '');
-                                                return `<option value="${opt.id}" ${state.votes[p.id] === opt.id ? 'selected' : ''}>${escapeHTML(label)}</option>`;
+                                                return `<option value="${escapeHTML(opt.id)}" ${state.votes[p.id] === opt.id ? 'selected' : ''}>${escapeHTML(label)}</option>`;
                                             }).join('')}
                                         </select>
                                     </div>
@@ -1289,7 +1688,7 @@
                             </div>
                         </div>
 
-                        <button onclick="finalizeRound()" class="w-full py-4 rounded-2xl btn-primary font-display font-bold text-lg text-white">
+                        <button onclick="finalizeRound()" ${busyAttrs('finalize')} class="w-full py-4 rounded-2xl btn-primary font-display font-bold text-lg text-white">
                             Finalizar e Calcular Pontos 🏆
                         </button>
                     </div>
@@ -1309,17 +1708,17 @@
                         <div class="space-y-2">
                             ${state.submissions.map(s => {
                                 const p = state.players.find(pl => pl.id === s.playerId);
-                                return `<button type="button" onclick="toggleTruthValidation('${s.playerId}')"
+                                return `<button type="button" onclick="toggleTruthValidation('${escapeJSArg(s.playerId)}')"
                                     class="w-full p-3 rounded-xl border text-left flex items-center justify-between gap-2 ${s.isTruthValidated ? 'bg-emerald-600/20 border-emerald-500 text-white' : 'bg-slate-800/70 border-slate-700 text-slate-300'}">
                                     <div>
-                                        <span class="text-xs font-bold block">${p ? p.avatar + ' ' + escapeHTML(p.name) : ''}</span>
+                                        <span class="text-xs font-bold block">${p ? safeAvatar(p.avatar) + ' ' + escapeHTML(p.name) : ''}</span>
                                         <span class="text-xs">${escapeHTML(s.text)}</span>
                                     </div>
                                     <span class="text-xs font-bold">${s.isTruthValidated ? '✅ Acertou' : 'Marcar'}</span>
                                 </button>`;
                             }).join('')}
                         </div>
-                        <button onclick="finalizeRound()" class="w-full py-4 rounded-2xl btn-primary font-display font-bold text-lg text-white">Ver Pontuação da Rodada 🏆</button>
+                        <button onclick="finalizeRound()" ${busyAttrs('finalize')} class="w-full py-4 rounded-2xl btn-primary font-display font-bold text-lg text-white">Ver Pontuação da Rodada 🏆</button>
                     </div>
                 `;
                 return;
@@ -1345,7 +1744,7 @@
                                 <div class="flex items-center justify-between p-3 rounded-xl ${idx === 0 ? 'bg-amber-500/15 border border-amber-500/40' : 'bg-slate-800/70 border border-slate-700/60'}">
                                     <div class="flex items-center gap-2.5">
                                         <span class="font-extrabold text-sm ${idx === 0 ? 'text-amber-400' : 'text-slate-400'} w-5">#${idx + 1}</span>
-                                        <span class="text-2xl">${p.avatar}</span>
+                                        <span class="text-2xl">${safeAvatar(p.avatar)}</span>
                                         <span class="font-bold text-sm text-white">${escapeHTML(p.name)}</span>
                                     </div>
                                     <span class="font-display font-extrabold text-indigo-300 text-lg">${p.score || 0} pts</span>
@@ -1353,10 +1752,11 @@
                             `).join('')}
                         </div>
                         ${isPlayerOnline
-                            ? `<p class="text-center text-xs text-slate-400">Aguarde o Mestre iniciar a próxima rodada...</p>`
+                            ? `<p class="text-center text-xs text-slate-400">${isFinal ? 'Partida encerrada. Obrigado por jogar!' : 'Aguarde o Mestre iniciar a próxima rodada...'}</p>
+                               <button onclick="leaveOnlineRoom()" ${busyAttrs('leaveRoom')} class="w-full py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-300">Sair da Sala</button>`
                             : isFinal
-                                ? `<button onclick="state.online.enabled ? leaveOnlineRoom() : (state.screen='SETUP', render())" class="w-full py-4 rounded-2xl btn-primary font-display font-bold text-lg text-white">Voltar ao Início 🔄</button>`
-                                : `<button onclick="nextRoundAction()" class="w-full py-4 rounded-2xl btn-primary font-display font-bold text-lg text-white">Próxima Rodada 🚀</button>`
+                                ? `<button onclick="state.online.enabled ? leaveOnlineRoom() : (state.screen='SETUP', render())" ${busyAttrs('leaveRoom')} class="w-full py-4 rounded-2xl btn-primary font-display font-bold text-lg text-white">Voltar ao Início 🔄</button>`
+                                : `<button onclick="nextRoundAction()" ${busyAttrs('startRound')} class="w-full py-4 rounded-2xl btn-primary font-display font-bold text-lg text-white">Próxima Rodada 🚀</button>`
                         }
                     </div>
                 `;
@@ -1368,6 +1768,7 @@
         function boot() {
             loadPlayers();
             loadUsedQuestions();
+            loadSavedOnlineRoom();
             render();
         }
         if (document.readyState === 'loading') {
