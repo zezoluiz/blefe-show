@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <meta name="blefe-version" content="2026-12-26.4">
+    <meta name="blefe-version" content="2026-12-26.5">
     <title>Blefe Show - Jogo de Perguntas</title>
     <link rel="icon" type="image/svg+xml" href="avatars/personagem-01.svg">
     <script src="https://cdn.tailwindcss.com"></script>
@@ -583,8 +583,11 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
         ];
 
         // Todos os avatars juntos, sem separar por categoria.
+        // O familia-11 foi retirado do seletor a pedido do Sérgio; quem o
+        // tiver salvo cai no avatar padrão via validAvatar().
         const AVATARS = [
-            ...Array.from({ length: 21 }, (_, i) => 'familia-' + String(i + 1).padStart(2, '0')),
+            ...Array.from({ length: 24 }, (_, i) => 'familia-' + String(i + 1).padStart(2, '0'))
+                .filter(id => id !== 'familia-11'),
             ...Array.from({ length: 12 }, (_, i) => 'personagem-' + String(i + 1).padStart(2, '0'))
         ];
         const DEFAULT_AVATAR = 'familia-01';
@@ -606,7 +609,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
         const BLUFF_TIMER_OPTIONS = [0, 60, 90, 120];
         const MAX_NAME_LENGTH = 24;
         const MAX_BLUFF_LENGTH = 300;
-        const APP_VERSION = '2026-12-26.4';
+        const APP_VERSION = '2026-12-26.5';
 
         // ==========================================
         // ESTADO GLOBAL DO JOGO
@@ -728,7 +731,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
                 const start = ctx.currentTime + delay;
                 osc.type = type;
                 osc.frequency.value = freq;
-                gain.gain.setValueAtTime(0.06, start);
+                gain.gain.setValueAtTime(0.12, start);
                 gain.gain.exponentialRampToValueAtTime(0.001, start + duration);
                 osc.connect(gain);
                 gain.connect(ctx.destination);
@@ -751,7 +754,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
         function sfxLose() { playTone(392, 0.16, 'sine'); playTone(330, 0.22, 'sine', 0.13); }
 
         // Música de fundo em loop, gerada via WebAudio (sem arquivos):
-        // arpejo alegre de show de TV sobre C–Am–F–G, volume bem baixo.
+        // arpejo alegre de show de TV sobre C–Am–F–G, audível sem cobrir a conversa.
         // Agendador com lookahead; uma única instância, nunca duplica ao
         // trocar de tela. Só começa após o primeiro toque (autoplay).
         let musicTimer = null, musicStep = 0, musicNextAt = 0, musicGain = null;
@@ -790,7 +793,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
             try {
                 if (!musicGain) {
                     musicGain = ctx.createGain();
-                    musicGain.gain.value = 0.045; // fundo, sem competir com a leitura
+                    musicGain.gain.value = 0.16; // fundo audível, sem competir com a leitura
                     musicGain.connect(ctx.destination);
                 }
                 musicStep = 0;
