@@ -126,6 +126,17 @@
         .vote-letter-big{ font-size:58px; font-weight:800; line-height:.95; }
         .vote-letter-own{ font-size:11px; font-weight:900; text-transform:uppercase; letter-spacing:.08em; }
         .vote-letter-btn[aria-pressed="true"]{ outline:4px solid #fff; outline-offset:2px; filter:brightness(1.12) saturate(1.15); }
+        /* Com 9+ alternativas (ex.: 12 jogadores = A até L), grade de 3
+           colunas compacta: tudo cabe com rolagem mínima e o botão
+           continua bem maior que o alvo mínimo de toque de 44px. */
+        .vote-letter-grid-many{ grid-template-columns:repeat(3,1fr); gap:10px; }
+        .vote-letter-grid-many .vote-letter-btn{ min-height:96px; border-radius:20px; }
+        .vote-letter-grid-many .vote-letter-shape{ font-size:20px; }
+        .vote-letter-grid-many .vote-letter-big{ font-size:42px; }
+        .vote-letter-grid-many .vote-letter-own{ font-size:10px; }
+        .player-list-scroll{ max-height:min(44dvh,380px); }
+        .vote-chip{ max-width:100%; }
+        .vote-chip-name{ overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
         .vote-letter-btn[aria-pressed="true"]::after{ content:'✓'; position:absolute; top:-12px; right:-8px; width:36px; height:36px; display:grid; place-items:center;
             border-radius:50%; background:linear-gradient(180deg,#4ade80,#16a34a); color:#fff; font-size:20px; font-weight:900; border:3px solid #fff; box-shadow:0 4px 0 #14532d; }
         .read-option{ display:flex; gap:12px; align-items:flex-start; background:var(--paper); color:var(--ink);
@@ -133,6 +144,12 @@
         .read-option-letter{ display:grid; place-items:center; width:52px; height:52px; border-radius:16px; color:#fff; flex-shrink:0;
             font-family:'Baloo 2',sans-serif; font-size:28px; font-weight:800; text-shadow:0 2px 0 rgba(0,0,0,.25); border:3px solid rgba(255,255,255,.75); }
         .read-option-text{ font-size:19px; line-height:1.35; font-weight:800; overflow-wrap:anywhere; }
+        /* Muitas alternativas para ler/revelar: cartões um pouco mais
+           compactos, sem perder a leitura em voz alta. */
+        .read-many .read-option,.reveal-many .reveal-option{ padding:11px; }
+        .read-many .read-option{ gap:10px; }
+        .read-many .read-option-letter,.reveal-many .read-option-letter{ width:44px; height:44px; font-size:24px; border-radius:14px; }
+        .read-many .read-option-text{ font-size:17px; }
         .reveal-option{ border:3px solid rgba(255,255,255,.25); border-radius:20px; background:rgba(255,255,255,.09); padding:14px; }
         .reveal-option-official{ background:linear-gradient(180deg,rgba(52,211,153,.35),rgba(52,211,153,.16)); border-color:#34d399; }
         .question-card{
@@ -497,7 +514,12 @@
             { bg: 'linear-gradient(165deg,#9333ea,#7e22ce)', shadow: '#581c87', shape: '★' },
             { bg: 'linear-gradient(165deg,#0891b2,#0e7490)', shadow: '#164e63', shape: '♥' },
             { bg: 'linear-gradient(165deg,#db2777,#be185d)', shadow: '#831843', shape: '⬟' },
-            { bg: 'linear-gradient(165deg,#65a30d,#4d7c0f)', shadow: '#365314', shape: '⬢' }
+            { bg: 'linear-gradient(165deg,#65a30d,#4d7c0f)', shadow: '#365314', shape: '⬢' },
+            { bg: 'linear-gradient(165deg,#6366f1,#4338ca)', shadow: '#312e81', shape: '✚' },
+            { bg: 'linear-gradient(165deg,#ea580c,#c2410c)', shadow: '#7c2d12', shape: '♣' },
+            { bg: 'linear-gradient(165deg,#0f766e,#115e59)', shadow: '#042f2e', shape: '♠' },
+            { bg: 'linear-gradient(165deg,#c026d3,#a21caf)', shadow: '#701a75', shape: '♦' },
+            { bg: 'linear-gradient(165deg,#92400e,#78350f)', shadow: '#451a03', shape: '✿' }
         ];
         function optionLetter(idx) {
             return idx < 26 ? String.fromCharCode(65 + idx) : String(idx + 1);
@@ -508,7 +530,7 @@
         // Botões de voto SEM nenhum texto da alternativa (nem title/tooltip):
         // só letra grande, forma e cor. O próprio blefe vem desabilitado.
         function letterVoteButtonsHTML(voterId, selectedOptionId, onClickFn, busyKey) {
-            return `<div class="vote-letter-grid stagger">
+            return `<div class="vote-letter-grid stagger ${state.votingOptions.length > 8 ? 'vote-letter-grid-many' : ''}">
                 ${state.votingOptions.map((opt, idx) => {
                     const letter = optionLetter(idx);
                     const st = optionStyle(idx);
@@ -528,7 +550,7 @@
         // por linha, fonte grande. Sem autor; a oficial só é marcada quando
         // markOfficial=true (painel do narrador, nunca na tela de quem vota).
         function readAlternativesHTML(markOfficial) {
-            return `<div class="space-y-2.5 stagger">
+            return `<div class="space-y-2.5 stagger ${state.votingOptions.length > 8 ? 'read-many' : ''}">
                 ${state.votingOptions.map((opt, idx) => {
                     const st = optionStyle(idx);
                     return `<div class="read-option">
@@ -648,12 +670,12 @@
                 ? '<p class="text-center text-sm text-slate-400 py-4">Nenhum jogador cadastrado ainda.</p>'
                 : sorted.map((p, idx) => `
                     <div class="player-row flex items-center justify-between p-3">
-                        <div class="flex items-center gap-2.5">
-                            <span class="text-xs font-extrabold text-slate-400 w-5">#${idx + 1}</span>
+                        <div class="flex items-center gap-2.5 min-w-0 flex-1">
+                            <span class="text-xs font-extrabold text-slate-400 w-5 shrink-0">#${idx + 1}</span>
                             ${avatarImg(p.avatar, 'avatar-md')}
-                            <span class="font-bold text-sm text-white">${escapeHTML(p.name)}</span>
+                            <span class="font-bold text-sm text-white truncate">${escapeHTML(p.name)}</span>
                         </div>
-                        <span class="font-display font-extrabold text-indigo-300 text-base">${p.score || 0} pts</span>
+                        <span class="font-display font-extrabold text-indigo-300 text-base shrink-0">${p.score || 0} pts</span>
                     </div>
                 `).join('');
             document.getElementById('scoreboard-modal').classList.remove('hidden');
@@ -1603,7 +1625,7 @@
                 if (!target) return;
                 const start = performance.now();
                 const tick = (now) => {
-                    const t = Math.min(1, (now - start) / 750);
+                    const t = Math.max(0, Math.min(1, (now - start) / 750));
                     el.textContent = Math.round(target * (1 - Math.pow(1 - t, 3))) + ' pts';
                     if (t < 1) requestAnimationFrame(tick);
                 };
@@ -1758,9 +1780,9 @@
                                         </p>
                                     ` : state.players.map(p => `
                                         <div class="player-row flex items-center justify-between p-2.5">
-                                            <div class="flex items-center gap-2.5">
-                                                ${avatarImg(p.avatar, 'avatar-md')}
-                                                <span class="font-bold text-base text-white">${escapeHTML(p.name)}</span>
+                                            <div class="flex items-center gap-2.5 min-w-0 flex-1">
+                                                ${avatarImg(p.avatar, 'avatar-sm')}
+                                                <span class="font-bold text-base text-white truncate">${escapeHTML(p.name)}</span>
                                             </div>
                                             <button type="button" onclick="removePlayer('${escapeJSArg(p.id)}')" aria-label="Remover ${escapeHTML(p.name)}" class="btn-ghost w-11 h-11 shrink-0">✕</button>
                                         </div>
@@ -1820,14 +1842,14 @@
                                 <p class="font-display text-lg font-bold">${escapeHTML(room.currentQuestion.q)}</p>
                             </div>
                         ` : ''}
-                        <div class="space-y-2 max-h-64 overflow-y-auto custom-scrollbar pr-1 stagger">
+                        <div class="space-y-2 player-list-scroll overflow-y-auto custom-scrollbar pr-1 stagger">
                             ${players.length === 0 ? `<p class="text-center text-sm text-purple-200 py-6 panel-show">Aguardando jogadores<span class="waiting-dots"><span>.</span><span>.</span><span>.</span></span></p>` : players.map(p => {
                                 const sent = subs.some(sub => sub.playerId === p.id);
                                 const isNarrator = p.id === room.currentNarratorId;
                                 const status = !isInput ? 'Pronto' : isNarrator ? '🎙️ Narrador' : sent ? '✓ Enviou' : 'Pensando...';
                                 return `<div class="player-row flex items-center justify-between p-2.5">
-                                    <div class="flex items-center gap-2.5">${avatarImg(p.avatar, 'avatar-md')}<span class="font-bold text-base text-white">${escapeHTML(p.name)}${p.id === room.hostId ? ' 👑' : ''}</span></div>
-                                    <span class="text-xs font-bold px-2 py-1 rounded-lg ${isInput && sent && !isNarrator ? 'bg-emerald-500/20 text-emerald-300' : isInput && !isNarrator ? 'bg-slate-700 text-slate-400' : 'text-emerald-400'}">${status}</span>
+                                    <div class="flex items-center gap-2.5 min-w-0 flex-1">${avatarImg(p.avatar, 'avatar-sm')}<span class="font-bold text-[15px] text-white truncate">${escapeHTML(p.name)}</span>${p.id === room.hostId ? '<span class="shrink-0" aria-label="Mestre da sala">👑</span>' : ''}</div>
+                                    <span class="text-xs font-bold px-2 py-1 rounded-lg shrink-0 whitespace-nowrap ${isInput && sent && !isNarrator ? 'bg-emerald-500/20 text-emerald-300' : isInput && !isNarrator ? 'bg-slate-700 text-slate-400' : 'text-emerald-400'}">${status}</span>
                                 </div>`;
                             }).join('')}
                         </div>
@@ -2007,7 +2029,7 @@
                                     return `<button type="button" onclick="toggleTruthValidation('${escapeJSArg(sub.playerId)}')"
                                         class="option-card w-full p-3 text-left flex items-center justify-between gap-2 ${sub.isTruthValidated ? '!bg-emerald-200 !border-emerald-500' : ''}">
                                         <div class="flex items-center gap-2.5 min-w-0">
-                                            ${pl ? avatarImg(pl.avatar, 'avatar-sm') : ''}
+                                            ${pl ? avatarImg(pl.avatar, 'avatar-sm self-start') : ''}
                                             <span class="min-w-0"><span class="text-xs font-black block">${pl ? escapeHTML(pl.name) : 'Jogador'}</span>
                                             <span class="text-sm">${escapeHTML(sub.text)}</span></span>
                                         </div>
@@ -2027,13 +2049,13 @@
                                     const voteIdx = state.votingOptions.findIndex(o => o.id === (state.votes || {})[pl.id]);
                                     const st = voteIdx >= 0 ? optionStyle(voteIdx) : null;
                                     return `<div class="player-row p-2.5 flex items-center justify-between gap-2">
-                                        <span class="font-bold text-base text-white flex items-center gap-2.5 min-w-0">${avatarImg(pl.avatar, 'avatar-sm')} <span class="truncate">${escapeHTML(pl.name)}</span>
+                                        <span class="font-bold text-[15px] text-white flex items-center gap-2 min-w-0 flex-1">${avatarImg(pl.avatar, 'avatar-sm')} <span class="truncate">${escapeHTML(pl.name)}</span>
                                             ${voteIdx >= 0
-                                                ? `<span class="inline-grid place-items-center w-9 h-9 rounded-xl text-white font-display font-extrabold shrink-0" style="background:${st.bg};box-shadow:0 3px 0 ${st.shadow}">${optionLetter(voteIdx)}</span>`
+                                                ? `<span class="inline-grid place-items-center w-8 h-8 rounded-xl text-white font-display font-extrabold shrink-0" style="background:${st.bg};box-shadow:0 3px 0 ${st.shadow}">${optionLetter(voteIdx)}</span>`
                                                 : '<span class="text-xs font-bold text-purple-300 shrink-0">aguardando...</span>'}
                                         </span>
                                         <select onchange="setNarratorVote('${escapeJSArg(pl.id)}', this.value)" aria-label="Voto de ${escapeHTML(pl.name)}"
-                                            class="px-2.5 py-2 shrink-0">
+                                            class="px-2 py-2 shrink-0 w-[78px]">
                                             <option value="">-- Letra --</option>
                                             ${state.votingOptions.map((opt, idx) => {
                                                 const isOwn = !opt.isOfficial && (opt.authorIds || []).includes(pl.id);
@@ -2069,7 +2091,7 @@
                                 return `<button type="button" onclick="toggleTruthValidation('${escapeJSArg(s.playerId)}')"
                                     class="option-card w-full p-3 text-left flex items-center justify-between gap-2 ${s.isTruthValidated ? '!bg-emerald-200 !border-emerald-500' : ''}">
                                     <div class="flex items-center gap-2.5 min-w-0">
-                                        ${p ? avatarImg(p.avatar, 'avatar-sm') : ''}
+                                        ${p ? avatarImg(p.avatar, 'avatar-sm self-start') : ''}
                                         <span class="min-w-0"><span class="text-xs font-black block">${p ? escapeHTML(p.name) : ''}</span>
                                         <span class="text-sm">${escapeHTML(s.text)}</span></span>
                                     </div>
@@ -2089,13 +2111,16 @@
                 const sorted = [...state.players].sort((a, b) => (b.score || 0) - (a.score || 0));
                 const isPlayerOnline = state.online.enabled && state.online.role === 'PLAYER';
                 const winner = sorted[0];
+                const topScore = winner ? (winner.score || 0) : 0;
+                const topPlayers = sorted.filter(pl => (pl.score || 0) === topScore);
+                const rankOf = pl => 1 + sorted.filter(other => (other.score || 0) > (pl.score || 0)).length;
                 container.innerHTML = `
                     <div class="glass-card relative overflow-hidden rounded-3xl p-5 sm:p-7 animate-pop space-y-5">
                         ${confettiHTML(isFinal ? 42 : 20)}
                         <div class="text-center relative">
                             ${winner ? `<div class="flex justify-center mb-1"><span class="relative inline-block"><span class="wiggle absolute -top-5 left-1/2 -translate-x-1/2 text-3xl z-10">${isFinal ? '👑' : '🎉'}</span><span class="winner-glow inline-block">${avatarImg(winner.avatar, 'avatar-lg')}</span></span></div>` : ''}
                             <h2 class="font-display text-2xl sm:text-3xl font-extrabold text-white">${isFinal ? 'Placar Final!' : `Fim da Rodada ${state.currentRound}`}</h2>
-                            ${winner ? `<p class="text-sm font-extrabold text-amber-300">${isFinal ? '🏆 Campeão do show: ' : '⭐ Na frente: '}${escapeHTML(winner.name)}</p>` : ''}
+                            ${winner ? `<p class="text-sm font-extrabold text-amber-300">${topPlayers.length > 1 ? (isFinal ? '🏆 Empate no topo: ' : '⭐ Empate na frente: ') + topPlayers.map(pl => escapeHTML(pl.name)).join(' e ') : (isFinal ? '🏆 Campeão do show: ' : '⭐ Na frente: ') + escapeHTML(winner.name)}</p>` : ''}
                         </div>
                         <div class="answer-card p-4 text-sm font-extrabold relative flip-in">
                             <strong class="block text-emerald-700 mb-0.5">✅ Resposta Oficial:</strong>
@@ -2104,7 +2129,7 @@
                         ${(state.votingOptions || []).length ? `
                         <div class="panel-show p-3.5 relative">
                             <h3 class="font-display text-base font-extrabold text-cyan-300 mb-2.5">🎭 Revelação das alternativas</h3>
-                            <div class="space-y-2.5 stagger">
+                            <div class="space-y-2.5 stagger ${(state.votingOptions || []).length > 8 ? 'reveal-many' : ''}">
                                 ${state.votingOptions.map((opt, idx) => {
                                     const st = optionStyle(idx);
                                     const authors = opt.isOfficial
@@ -2125,7 +2150,7 @@
                                                 <span class="block text-xs font-black mt-1 ${opt.isOfficial ? 'text-emerald-300' : 'text-purple-300'}">${authors}</span>
                                                 <span class="flex flex-wrap items-center gap-1.5 mt-2">
                                                     ${optVoters.length
-                                                        ? optVoters.map(vp => `<span class="inline-flex items-center gap-1.5 bg-white/15 border border-white/25 rounded-full pl-1 pr-2.5 py-0.5 text-xs font-extrabold text-white">${avatarImg(vp.avatar, 'avatar-xs')} ${escapeHTML(vp.name)}</span>`).join('')
+                                                        ? optVoters.map(vp => `<span class="vote-chip inline-flex items-center gap-1.5 bg-white/15 border border-white/25 rounded-full pl-1 pr-2.5 py-0.5 text-xs font-extrabold text-white">${avatarImg(vp.avatar, 'avatar-xs')}<span class="vote-chip-name">${escapeHTML(vp.name)}</span></span>`).join('')
                                                         : '<span class="text-xs font-bold text-purple-300">Ninguém votou nesta</span>'}
                                                 </span>
                                             </span>
@@ -2135,16 +2160,16 @@
                             </div>
                         </div>` : ''}
                         <div class="space-y-2.5 stagger relative">
-                            ${sorted.map((p, idx) => `
-                                <div class="player-row flex items-center justify-between p-2.5 ${idx === 0 ? '!bg-gradient-to-r !from-amber-400/40 !to-pink-500/30 !border-amber-300' : ''}">
-                                    <div class="flex items-center gap-2.5 min-w-0">
-                                        <span class="font-display font-extrabold text-base ${idx === 0 ? 'text-amber-300' : 'text-purple-300'} w-7 text-center">${['🥇','🥈','🥉'][idx] || '#' + (idx + 1)}</span>
-                                        ${avatarImg(p.avatar, 'avatar-md')}
-                                        <span class="font-bold text-base text-white truncate">${escapeHTML(p.name)}</span>
+                            ${sorted.map((p) => { const rank = rankOf(p); return `
+                                <div class="player-row flex items-center justify-between gap-2 p-2.5 ${rank === 1 ? '!bg-gradient-to-r !from-amber-400/40 !to-pink-500/30 !border-amber-300' : ''}">
+                                    <div class="flex items-center gap-2.5 min-w-0 flex-1">
+                                        <span class="font-display font-extrabold text-base ${rank === 1 ? 'text-amber-300' : 'text-purple-300'} w-8 text-center shrink-0">${['🥇','🥈','🥉'][rank - 1] || '#' + rank}</span>
+                                        ${avatarImg(p.avatar, 'avatar-sm')}
+                                        <span class="font-bold text-[15px] text-white truncate">${escapeHTML(p.name)}</span>
                                     </div>
-                                    <span class="score-value font-display font-extrabold text-amber-300 text-xl shrink-0" data-score="${p.score || 0}">${p.score || 0} pts</span>
+                                    <span class="score-value font-display font-extrabold text-amber-300 text-lg shrink-0" data-score="${p.score || 0}">${p.score || 0} pts</span>
                                 </div>
-                            `).join('')}
+                            `; }).join('')}
                         </div>
                         ${(state.roundPointsLog || []).length ? `
                         <div class="panel-show p-3.5 relative">
