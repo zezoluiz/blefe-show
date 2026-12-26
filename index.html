@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <meta name="blefe-version" content="2026-12-26.3">
+    <meta name="blefe-version" content="2026-12-26.4">
     <title>Blefe Show - Jogo de Perguntas</title>
     <link rel="icon" type="image/svg+xml" href="avatars/personagem-01.svg">
     <script src="https://cdn.tailwindcss.com"></script>
@@ -245,7 +245,8 @@
                 <button type="button" onclick="openRulesModal()" class="btn-game-secondary px-3 py-2 text-sm text-cyan-300">
                     ❓ Regras
                 </button>
-                <button type="button" id="sound-toggle" onclick="toggleSound()" aria-label="Desativar sons" aria-pressed="false" class="btn-game-secondary px-3 py-2 text-sm text-emerald-300">🔔</button>
+                <button type="button" id="music-toggle" onclick="toggleMusic()" aria-label="Desligar música de fundo" aria-pressed="true" class="btn-game-secondary px-2.5 py-2 text-sm">🎵</button>
+                <button type="button" id="sound-toggle" onclick="toggleSound()" aria-label="Desativar sons" aria-pressed="false" class="btn-game-secondary px-2.5 py-2 text-sm text-emerald-300">🔔</button>
             </div>
         </div>
         <div class="marquee-lights" aria-hidden="true"></div>
@@ -583,7 +584,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
 
         // Todos os avatars juntos, sem separar por categoria.
         const AVATARS = [
-            ...Array.from({ length: 20 }, (_, i) => 'familia-' + String(i + 1).padStart(2, '0')),
+            ...Array.from({ length: 21 }, (_, i) => 'familia-' + String(i + 1).padStart(2, '0')),
             ...Array.from({ length: 12 }, (_, i) => 'personagem-' + String(i + 1).padStart(2, '0'))
         ];
         const DEFAULT_AVATAR = 'familia-01';
@@ -598,13 +599,14 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
         const STORAGE_PLAYERS_KEY = 'blefe_show_players_v1';
                 const STORAGE_ONLINE_ROOM_KEY = 'blefe_show_online_room_v1';
         const STORAGE_SOUND_KEY = 'blefe_show_sound_muted_v1';
+        const STORAGE_MUSIC_KEY = 'blefe_show_music_on_v1';
         const STORAGE_QUESTION_HISTORY_KEY = 'blefe_show_question_history_v2';
         const STORAGE_QUESTION_HISTORY_OLD_KEY = 'blefe_show_used_question_indices_v1';
         const ONLINE_ROUND_OPTIONS = [3, 5, 7, 10];
         const BLUFF_TIMER_OPTIONS = [0, 60, 90, 120];
         const MAX_NAME_LENGTH = 24;
         const MAX_BLUFF_LENGTH = 300;
-        const APP_VERSION = '2026-12-26.3';
+        const APP_VERSION = '2026-12-26.4';
 
         // ==========================================
         // ESTADO GLOBAL DO JOGO
@@ -630,6 +632,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
             selectedAvatar: DEFAULT_AVATAR,
             localError: '',
             soundMuted: false,
+            musicOn: true,
             avatarPickerTarget: 'online',
             questionDeck: [],
             busy: {},
@@ -662,8 +665,26 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
         // ==========================================
         let audioCtx = null;
         function loadSoundPreference() {
-            try { state.soundMuted = localStorage.getItem(STORAGE_SOUND_KEY) === '1'; } catch (_) {}
+            try {
+                state.soundMuted = localStorage.getItem(STORAGE_SOUND_KEY) === '1';
+                state.musicOn = localStorage.getItem(STORAGE_MUSIC_KEY) !== '0';
+            } catch (_) {}
             updateSoundButton();
+            updateMusicButton();
+        }
+        function updateMusicButton() {
+            const btn = document.getElementById('music-toggle');
+            if (!btn) return;
+            btn.textContent = state.musicOn ? '🎵' : '🚫🎵';
+            btn.style.opacity = state.musicOn ? '1' : '0.55';
+            btn.setAttribute('aria-label', state.musicOn ? 'Desligar música de fundo' : 'Ligar música de fundo');
+            btn.setAttribute('aria-pressed', state.musicOn ? 'true' : 'false');
+        }
+        function toggleMusic() {
+            state.musicOn = !state.musicOn;
+            try { localStorage.setItem(STORAGE_MUSIC_KEY, state.musicOn ? '1' : '0'); } catch (_) {}
+            updateMusicButton();
+            if (state.musicOn) startMusic(); else stopMusic();
         }
         function updateSoundButton() {
             const btn = document.getElementById('sound-toggle');
@@ -686,7 +707,17 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
             } catch (_) { return null; }
         }
         // Navegadores só liberam áudio após interação: prepara no 1º toque.
-        document.addEventListener('pointerdown', () => { if (!state.soundMuted) ensureAudio(); }, { once: true });
+        document.addEventListener('pointerdown', () => {
+            ensureAudio();
+            if (state.musicOn) startMusic();
+        }, { once: true });
+        // Clique genérico em botão sem som próprio: toquezinho de jogo.
+        document.addEventListener('click', (e) => {
+            const btn = e.target && e.target.closest ? e.target.closest('button') : null;
+            if (!btn || btn.disabled) return;
+            const oc = btn.getAttribute('onclick') || '';
+            if (!/sfx|toggleSound|toggleMusic/.test(oc)) sfxClick();
+        });
         function playTone(freq = 440, duration = 0.08, type = 'sine', delay = 0) {
             if (state.soundMuted) return;
             const ctx = ensureAudio();
@@ -713,6 +744,68 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
         function sfxReveal() { playTone(660, 0.14, 'sine'); playTone(880, 0.18, 'sine', 0.09); vibrate(60); }
         function sfxCorrect() { playTone(784, 0.12, 'triangle'); playTone(1047, 0.2, 'triangle', 0.1); vibrate([50, 40, 90]); }
         function sfxWin() { playTone(523, 0.1, 'triangle'); playTone(659, 0.1, 'triangle', 0.1); playTone(784, 0.25, 'triangle', 0.2); vibrate([70, 50, 70, 50, 140]); }
+        function sfxVote() { playTone(740, 0.07, 'square'); playTone(988, 0.1, 'square', 0.06); vibrate(35); }
+        function sfxJoin() { playTone(659, 0.09, 'sine'); playTone(880, 0.12, 'sine', 0.07); }
+        function sfxStart() { [523, 659, 784, 1047].forEach((f, i) => playTone(f, 0.11, 'triangle', i * 0.07)); vibrate(50); }
+        function sfxPoints() { [880, 988, 1175].forEach((f, i) => playTone(f, 0.08, 'sine', i * 0.06)); }
+        function sfxLose() { playTone(392, 0.16, 'sine'); playTone(330, 0.22, 'sine', 0.13); }
+
+        // Música de fundo em loop, gerada via WebAudio (sem arquivos):
+        // arpejo alegre de show de TV sobre C–Am–F–G, volume bem baixo.
+        // Agendador com lookahead; uma única instância, nunca duplica ao
+        // trocar de tela. Só começa após o primeiro toque (autoplay).
+        let musicTimer = null, musicStep = 0, musicNextAt = 0, musicGain = null;
+        const MUSIC_CHORDS = [
+            { bass: 130.81, arp: [523.25, 659.25, 783.99, 659.25] },
+            { bass: 110.00, arp: [440.00, 523.25, 659.25, 523.25] },
+            { bass: 87.31,  arp: [349.23, 440.00, 523.25, 440.00] },
+            { bass: 98.00,  arp: [392.00, 493.88, 587.33, 493.88] }
+        ];
+        function musicNote(freq, at, dur, type, vol) {
+            const ctx = audioCtx; if (!ctx || !musicGain) return;
+            const osc = ctx.createOscillator(), g = ctx.createGain();
+            osc.type = type; osc.frequency.value = freq;
+            g.gain.setValueAtTime(vol, at);
+            g.gain.exponentialRampToValueAtTime(0.0008, at + dur);
+            osc.connect(g); g.connect(musicGain);
+            osc.start(at); osc.stop(at + dur + 0.02);
+        }
+        function scheduleMusic() {
+            const ctx = audioCtx; if (!ctx) return;
+            const stepDur = 60 / 112 / 2; // colcheias a 112 bpm
+            while (musicNextAt < ctx.currentTime + 0.35) {
+                const bar = Math.floor(musicStep / 8) % MUSIC_CHORDS.length;
+                const pos = musicStep % 8;
+                const chord = MUSIC_CHORDS[bar];
+                if (pos % 2 === 0) musicNote(chord.arp[(pos / 2) % 4], musicNextAt, stepDur * 1.8, 'triangle', 0.5);
+                if (pos === 0 || pos === 4) musicNote(chord.bass, musicNextAt, stepDur * 3.4, 'sine', 0.65);
+                if (pos === 2 || pos === 6) musicNote(chord.bass * 2, musicNextAt, stepDur * 1.4, 'sine', 0.22);
+                musicNextAt += stepDur;
+                musicStep++;
+            }
+        }
+        function startMusic() {
+            if (!state.musicOn || musicTimer) return;
+            const ctx = ensureAudio(); if (!ctx) return;
+            try {
+                if (!musicGain) {
+                    musicGain = ctx.createGain();
+                    musicGain.gain.value = 0.045; // fundo, sem competir com a leitura
+                    musicGain.connect(ctx.destination);
+                }
+                musicStep = 0;
+                musicNextAt = ctx.currentTime + 0.06;
+                scheduleMusic();
+                musicTimer = setInterval(scheduleMusic, 160);
+            } catch (_) {}
+        }
+        function stopMusic() {
+            if (musicTimer) { clearInterval(musicTimer); musicTimer = null; }
+        }
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'hidden') stopMusic();
+            else if (state.musicOn && audioCtx) startMusic();
+        });
 
         // ==========================================
         // UTILITÁRIOS
@@ -818,6 +911,19 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
         function optionStyle(idx) {
             return OPTION_STYLES[idx % OPTION_STYLES.length];
         }
+        // Ordem única das letras: ao abrir a votação cada alternativa ganha
+        // a letra gravada na sala; todos os clientes exibem por essa letra,
+        // mesmo se a ordem do array mudar em algum snapshot/cache.
+        function orderedVotingOptions(options) {
+            const opts = [...(options || state.votingOptions || [])];
+            if (opts.length && opts.every(o => o && typeof o.letter === 'string' && o.letter)) {
+                opts.sort((a, b) => a.letter.localeCompare(b.letter));
+            }
+            return opts;
+        }
+        function optionLetterOf(opt, idx) {
+            return (opt && opt.letter) || optionLetter(idx);
+        }
         // Quem acertou o significado na escrita (validado pelo narrador):
         // a letra sai do jogo e a pessoa não vota na rodada.
         function validatedPlayerIds(submissions) {
@@ -839,8 +945,8 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
         // só letra grande, forma e cor. O próprio blefe vem desabilitado.
         function letterVoteButtonsHTML(voterId, selectedOptionId, onClickFn, busyKey) {
             return `<div class="vote-letter-grid stagger ${state.votingOptions.length > 8 ? 'vote-letter-grid-many' : ''}">
-                ${state.votingOptions.map((opt, idx) => {
-                    const letter = optionLetter(idx);
+                ${orderedVotingOptions().map((opt, idx) => {
+                    const letter = optionLetterOf(opt, idx);
                     const st = optionStyle(idx);
                     const isOwn = !opt.isOfficial && (opt.authorIds || []).includes(voterId);
                     const validatedAuthorId = validatedAuthorOf(opt);
@@ -867,7 +973,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
         // markOfficial=true (painel do narrador, nunca na tela de quem vota).
         function readAlternativesHTML(markOfficial, showValidated) {
             return `<div class="space-y-2.5 stagger ${state.votingOptions.length > 8 ? 'read-many' : ''}">
-                ${state.votingOptions.map((opt, idx) => {
+                ${orderedVotingOptions().map((opt, idx) => {
                     const st = optionStyle(idx);
                     const validatedAuthorId = showValidated ? validatedAuthorOf(opt) : null;
                     const winner = validatedAuthorId ? state.players.find(pl => pl.id === validatedAuthorId) : null;
@@ -875,7 +981,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
                         ? 'background:linear-gradient(165deg,#6b7280,#374151);box-shadow:0 4px 0 #1f2937'
                         : `background:${st.bg};box-shadow:0 4px 0 ${st.shadow}`;
                     return `<div class="read-option ${validatedAuthorId ? 'read-option-validated' : ''}">
-                        <span class="read-option-letter" style="${letterStyle}">${optionLetter(idx)}</span>
+                        <span class="read-option-letter" style="${letterStyle}">${optionLetterOf(opt, idx)}</span>
                         <span class="min-w-0">
                             <span class="read-option-text block">${escapeHTML(opt.text)}</span>
                             ${markOfficial && opt.isOfficial ? '<span class="inline-block mt-1.5 text-[11px] font-black uppercase tracking-wide text-emerald-700 bg-emerald-200 border-2 border-emerald-500 rounded-full px-2 py-0.5">✅ Oficial — só você vê</span>' : ''}
@@ -1456,7 +1562,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
                     authorIds: [sub.playerId]
                 });
             });
-            return shuffleArray(opts);
+            return shuffleArray(opts).map((opt, idx) => ({ ...opt, letter: optionLetter(idx) }));
         }
 
         function prepareVotingOptions() {
@@ -1634,7 +1740,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
                     tx.update(ref, { votes, updatedAt: Date.now() });
                     voted = true;
                 });
-                if (voted) sfxClick();
+                if (voted) { sfxVote(); refreshRoomNow(true); }
             } catch (e) {
                 state.online.error = 'Não foi possível registrar seu voto. Verifique sua conexão e tente de novo.';
             } finally {
@@ -1781,7 +1887,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
         // ==========================================
         // MODO MULTIPLAYER ONLINE (FIREBASE / FIRESTORE)
         // ==========================================
-        let fbApp = null, fbDb = null, fbAuth = null, fbModules = null, fbUser = null;
+        let fbApp = null, fbDb = null, fbAuth = null, fbModules = null, fbUser = null, fbProjectId = 'blefe-show';
 
         async function initOnlineBackend() {
             if (fbDb && fbUser) return true;
@@ -1805,6 +1911,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
                         appId: "1:315415422354:web:63cd36787ce2b40e6b4d4b",
                         measurementId: "G-72XFSQCJJK"
                     };
+                fbProjectId = firebaseConfig.projectId || fbProjectId;
                 if (!fbApp) {
                     fbApp = fbModules.initializeApp(firebaseConfig);
                     fbDb = fbModules.getFirestore(fbApp);
@@ -2112,9 +2219,10 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
             // estado conhecido fosse online (tela velha não finge estar viva).
             const ageMs = Date.now() - (state.online.lastSnapshotAt || 0);
             const c = (state.online.connection === 'online' && ageMs > 12000) ? 'reconnecting' : state.online.connection;
-            if (c === 'online') return '<span class="badge-show bg-emerald-500/25 text-emerald-200 border border-emerald-400/50">🟢 Ao vivo</span>';
-            if (c === 'offline') return '<span class="badge-show bg-rose-500/25 text-rose-200 border border-rose-400/50">🔴 Sem conexão — tentando voltar...</span>';
-            return '<span class="badge-show bg-amber-500/25 text-amber-200 border border-amber-400/50">🟡 Reconectando...</span>';
+            const ageTxt = state.online.lastSnapshotAt ? ` • há ${Math.max(0, Math.round(ageMs / 1000))}s` : '';
+            if (c === 'online') return `<span data-conn-badge class="badge-show bg-emerald-500/25 text-emerald-200 border border-emerald-400/50">🟢 Ao vivo<span data-conn-age>${ageTxt}</span></span>`;
+            if (c === 'offline') return `<span data-conn-badge class="badge-show bg-rose-500/25 text-rose-200 border border-rose-400/50">🔴 Sem conexão — tentando voltar...<span data-conn-age>${ageTxt}</span></span>`;
+            return `<span data-conn-badge class="badge-show bg-amber-500/25 text-amber-200 border border-amber-400/50">🟡 Reconectando...<span data-conn-age>${ageTxt}</span></span>`;
         }
         function applyRoomSnapshot(data, fromServer) {
             if (!data) return;
@@ -2127,7 +2235,13 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
             } else if (state.online.connection === 'online' && Date.now() - (state.online.lastSnapshotAt || 0) > 12000) {
                 state.online.connection = 'reconnecting';
             }
-            if (signature === lastRoomSignature && state.online.roomData) { render(); return; }
+            // Dado mais velho que o já aplicado (busca antiga que voltou
+            // tarde) não pode regredir a tela.
+            const prevUpdatedAt = state.online.roomData && state.online.roomData.updatedAt;
+            if (fromServer && prevUpdatedAt && data.updatedAt && data.updatedAt < prevUpdatedAt) return;
+            // Mesmo com assinatura igual, re-deriva a tela da fase: a tela
+            // local pode ter divergido (segundo plano, transição otimista)
+            // e um render() cego mantinha a fase errada congelada.
             lastRoomSignature = signature;
             if (data.closed || data.phase === 'ENDED') {
                 clearSavedOnlineRoom();
@@ -2153,12 +2267,20 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
             state.roundPointsLog = data.roundPointsLog || [];
             const iAmNarrator = data.currentNarratorId === state.online.myPlayerId;
             const prevPhase = state.online.prevPhase;
+            const prevCount = state.online.prevPlayerCount;
+            if (typeof prevCount === 'number' && players.length > prevCount && data.phase === 'LOBBY') sfxJoin();
+            state.online.prevPlayerCount = players.length;
             if (prevPhase && prevPhase !== data.phase) {
-                if (data.phase === 'VALIDATION' || data.phase === 'NARRATOR_PANEL') sfxReveal();
-                else if (data.phase === 'FINAL_RESULTS') sfxWin();
+                if (data.phase === 'INPUT') sfxStart();
+                else if (data.phase === 'VALIDATION' || data.phase === 'NARRATOR_PANEL') sfxReveal();
+                else if (data.phase === 'FINAL_RESULTS') {
+                    const top = Math.max(...players.map(pl => pl.score || 0));
+                    const me = players.find(pl => pl.id === state.online.myPlayerId);
+                    if (me && (me.score || 0) >= top) sfxWin(); else sfxLose();
+                }
                 else if (data.phase === 'ROUND_RESULTS') {
                     const mine = (data.roundPointsLog || []).some(e => e.playerId === state.online.myPlayerId);
-                    if (mine) sfxCorrect(); else sfxReveal();
+                    if (mine) { sfxCorrect(); sfxPoints(); } else sfxLose();
                 }
             }
             state.online.prevPhase = data.phase;
@@ -2181,46 +2303,98 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
             }
             render();
         }
-        let roomRefreshInFlight = false;
+        // Recuperação independente do canal do SDK: busca o documento da
+        // sala pela API REST do Firestore (fetch comum, com AbortController
+        // e timeout duro). No Android, ao trocar de app, o canal do SDK e
+        // os timers congelam; uma busca REST nova ao voltar não depende
+        // nem do WebSocket morto nem de setInterval estrangulado.
+        // Cada tentativa tem geração própria: uma busca pendurada NUNCA
+        // bloqueia as próximas (era o defeito do PR #7: roomRefreshInFlight
+        // ficava true com a promessa congelada em segundo plano e todo
+        // toque/visibilitychange/focus era descartado em silêncio).
+        let roomRefreshGen = 0;
         let lastChannelResetAt = 0;
-        async function resetFirestoreChannel() {
-            // Canal do Firestore travado (celular trocou de app/rede): força
-            // desligar e religar a rede do SDK e reassina o listener.
-            const now = Date.now();
-            if (now - lastChannelResetAt < 15000 || !fbDb || !fbModules) return;
-            lastChannelResetAt = now;
+        function decodeFirestoreValue(v) {
+            if (!v || typeof v !== 'object') return null;
+            if ('stringValue' in v) return v.stringValue;
+            if ('integerValue' in v) return Number(v.integerValue);
+            if ('doubleValue' in v) return v.doubleValue;
+            if ('booleanValue' in v) return v.booleanValue;
+            if ('nullValue' in v) return null;
+            if ('timestampValue' in v) return v.timestampValue;
+            if ('arrayValue' in v) return (v.arrayValue.values || []).map(decodeFirestoreValue);
+            if ('mapValue' in v) return decodeFirestoreFields(v.mapValue.fields || {});
+            return null;
+        }
+        function decodeFirestoreFields(fields) {
+            const out = {};
+            Object.entries(fields || {}).forEach(([k, v]) => { out[k] = decodeFirestoreValue(v); });
+            return out;
+        }
+        function withTimeout(promise, ms) {
+            return Promise.race([
+                promise,
+                new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), ms))
+            ]);
+        }
+        async function fetchRoomViaRest(code) {
+            const user = fbAuth && fbAuth.currentUser;
+            if (!user) throw new Error('sem-auth');
+            const token = await withTimeout(user.getIdToken(), 4000);
+            const path = ['artifacts', getOnlineAppId(), 'public', 'data', 'rooms', code]
+                .map(encodeURIComponent).join('/');
+            const url = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(fbProjectId)}/databases/(default)/documents/${path}`;
+            const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+            const abortTimer = ctrl ? setTimeout(() => { try { ctrl.abort(); } catch (_) {} }, 5000) : null;
             try {
-                await fbModules.disableNetwork(fbDb);
-                await fbModules.enableNetwork(fbDb);
-            } catch (_) {}
+                const res = await fetch(url, {
+                    cache: 'no-store',
+                    headers: { Authorization: 'Bearer ' + token },
+                    signal: ctrl ? ctrl.signal : undefined
+                });
+                if (res.status === 404) return null;
+                if (!res.ok) throw new Error('rest-' + res.status);
+                const doc = await res.json();
+                return decodeFirestoreFields(doc.fields || {});
+            } finally {
+                if (abortTimer) clearTimeout(abortTimer);
+            }
+        }
+        function resetFirestoreChannel() {
+            // Não usa disableNetwork/enableNetwork: no canal morto essas
+            // promessas também penduram. Só reassina o listener; a busca
+            // REST é quem garante a tela atualizada.
+            const now = Date.now();
+            if (now - lastChannelResetAt < 15000) return;
+            lastChannelResetAt = now;
             if (state.online.enabled && state.online.roomCode) subscribeToRoom(state.online.roomCode);
         }
         async function refreshRoomNow(force) {
             if (!state.online.enabled || !state.online.roomCode || !fbDb || !fbModules) return;
-            if (force && Date.now() - (state.online.lastSnapshotAt || 0) > 8000) resetFirestoreChannel();
-            if (roomRefreshInFlight) return;
-            roomRefreshInFlight = true;
+            const gen = ++roomRefreshGen;
+            const code = state.online.roomCode;
             try {
-                // getDocFromServer: nunca aceita o cache local. Era aqui que
-                // a tela congelava: com o canal travado, o getDoc comum
-                // devolvia a sala velha do cache e parecia "ao vivo".
-                const fetchFn = fbModules.getDocFromServer || fbModules.getDoc;
-                const snap = await Promise.race([
-                    fetchFn(getRoomRef(state.online.roomCode)),
-                    new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 6000))
-                ]);
-                if (!snap.exists()) {
+                let data;
+                try {
+                    data = await fetchRoomViaRest(code);
+                } catch (restErr) {
+                    // REST falhou: tenta o SDK com timeout duro antes de desistir.
+                    const fetchFn = fbModules.getDocFromServer || fbModules.getDoc;
+                    const snap = await withTimeout(fetchFn(getRoomRef(code)), 5000);
+                    data = snap.exists() ? snap.data() : null;
+                }
+                if (gen !== roomRefreshGen || state.online.roomCode !== code || !state.online.enabled) return;
+                if (!data) {
                     clearSavedOnlineRoom();
                     resetOnlineLocal('Esta sala não existe mais.');
                     return;
                 }
-                applyRoomSnapshot(snap.data(), true);
+                applyRoomSnapshot(data, true);
             } catch (_) {
+                if (gen !== roomRefreshGen) return;
                 state.online.connection = navigator.onLine === false ? 'offline' : 'reconnecting';
                 render();
-                resetFirestoreChannel();
-            } finally {
-                roomRefreshInFlight = false;
+                if (force) resetFirestoreChannel();
             }
         }
         function subscribeToRoom(code) {
@@ -2263,7 +2437,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
         // sem precisar atualizar a página.
         document.addEventListener('visibilitychange', () => {
             if (document.visibilityState === 'visible') {
-                if (state.online.enabled) refreshRoomNow();
+                if (state.online.enabled) refreshRoomNow(true);
                 checkForNewVersion();
             }
         });
@@ -2302,7 +2476,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
         }
         setTimeout(() => checkForNewVersion(true), 1500);
         setInterval(() => { if (document.visibilityState !== 'hidden') checkForNewVersion(); }, 60000);
-        window.addEventListener('pageshow', () => { checkForNewVersion(); if (state.online.enabled) refreshRoomNow(); });
+        window.addEventListener('pageshow', () => { checkForNewVersion(); if (state.online.enabled) refreshRoomNow(true); });
         window.addEventListener('focus', () => { if (state.online.enabled) refreshRoomNow(true); });
         // Watchdog de recuperação: cliente que ficou em segundo plano pode
         // não disparar visibilitychange/focus ao voltar (webview, troca de
@@ -2313,13 +2487,25 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
         setInterval(() => {
             if (!state.online.enabled || document.visibilityState === 'hidden') return;
             const age = Date.now() - (state.online.lastSnapshotAt || 0);
-            if (age > 10000) refreshRoomNow(true);
-        }, 2000);
+            if (age > 8000) refreshRoomNow(true);
+            // Idade do dado contando de verdade no selo, sem re-renderizar
+            // a tela (não rouba foco de quem digita).
+            document.querySelectorAll('[data-conn-age]').forEach(el => {
+                el.textContent = state.online.lastSnapshotAt ? ` • há ${Math.max(0, Math.round(age / 1000))}s` : '';
+            });
+            if (age > 12000 && state.online.connection === 'online') {
+                state.online.connection = 'reconnecting';
+                document.querySelectorAll('[data-conn-badge]').forEach(el => {
+                    el.className = 'badge-show bg-amber-500/25 text-amber-200 border border-amber-400/50';
+                    el.firstChild.textContent = '🟡 Reconectando...';
+                });
+            }
+        }, 1000);
         document.addEventListener('pointerdown', () => {
-            if (state.online.enabled && Date.now() - (state.online.lastSnapshotAt || 0) > 8000) refreshRoomNow(true);
+            if (state.online.enabled && Date.now() - (state.online.lastSnapshotAt || 0) > 3000) refreshRoomNow(true);
         }, { passive: true });
         window.addEventListener('online', () => {
-            if (state.online.enabled) { state.online.connection = 'reconnecting'; refreshRoomNow(); }
+            if (state.online.enabled) { state.online.connection = 'reconnecting'; refreshRoomNow(true); }
         });
         window.addEventListener('offline', () => {
             if (state.online.enabled) { state.online.connection = 'offline'; render(); }
@@ -3044,7 +3230,8 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
                 const room = state.online.roomData || {};
                 const myId = state.online.myPlayerId;
                 const myVote = (state.votes || {})[myId] || '';
-                const myVoteIdx = state.votingOptions.findIndex(o => o.id === myVote);
+                const myVoteOpt = orderedVotingOptions().find(o => o.id === myVote);
+                const myVoteIdx = orderedVotingOptions().findIndex(o => o.id === myVote);
                 const voters = eligibleVoters(state.players, room.currentNarratorId, state.submissions);
                 const votedCount = voters.filter(pl => (state.votes || {})[pl.id]).length;
                 const iValidated = isValidatedPlayer(myId, state.submissions);
@@ -3080,7 +3267,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
                             ? `<p class="text-center text-sm text-purple-200 py-6 panel-show">Preparando as alternativas<span class="waiting-dots"><span>.</span><span>.</span><span>.</span></span></p>`
                             : letterVoteButtonsHTML(myId, myVote, 'castOnlineVote', 'castVote')}
                         <p class="text-center text-sm font-extrabold ${myVote ? 'text-emerald-300' : 'text-purple-200'}">
-                            ${myVote ? `✅ Você votou na letra ${optionLetter(myVoteIdx)} — pode trocar até o narrador finalizar.` : 'Toque numa letra para votar.'}
+                            ${myVote ? `✅ Você votou na letra ${optionLetterOf(myVoteOpt, myVoteIdx)} — pode trocar até o narrador finalizar.` : 'Toque numa letra para votar.'}
                         </p>
                         <p class="text-center text-xs font-bold text-purple-300">${votedCount} de ${voters.length} já votaram</p>
                         <button onclick="leaveOnlineRoom()" ${busyAttrs('leaveRoom')} class="w-full py-2.5 btn-ghost text-sm">Sair da Sala</button>
@@ -3222,21 +3409,22 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
                                 : 'Pergunte a letra para cada jogador e registre aqui.'}</p>
                             <div class="space-y-2">
                                 ${voters.map(pl => {
-                                    const voteIdx = state.votingOptions.findIndex(o => o.id === (state.votes || {})[pl.id]);
+                                    const voteOpt = orderedVotingOptions().find(o => o.id === (state.votes || {})[pl.id]);
+                                    const voteIdx = orderedVotingOptions().findIndex(o => o.id === (state.votes || {})[pl.id]);
                                     const st = voteIdx >= 0 ? optionStyle(voteIdx) : null;
                                     return `<div class="player-row p-2.5 flex items-center justify-between gap-2">
                                         <span class="font-bold text-[15px] text-white flex items-center gap-2 min-w-0 flex-1">${avatarImg(pl.avatar, 'avatar-sm')} <span class="truncate">${escapeHTML(pl.name)}</span>
                                             ${voteIdx >= 0
-                                                ? `<span class="inline-grid place-items-center w-8 h-8 rounded-xl text-white font-display font-extrabold shrink-0" style="background:${st.bg};box-shadow:0 3px 0 ${st.shadow}">${optionLetter(voteIdx)}</span>`
+                                                ? `<span class="inline-grid place-items-center w-8 h-8 rounded-xl text-white font-display font-extrabold shrink-0" style="background:${st.bg};box-shadow:0 3px 0 ${st.shadow}">${optionLetterOf(voteOpt, voteIdx)}</span>`
                                                 : '<span class="text-xs font-bold text-purple-300 shrink-0">aguardando...</span>'}
                                         </span>
                                         <select onchange="setNarratorVote('${escapeJSArg(pl.id)}', this.value)" aria-label="Voto de ${escapeHTML(pl.name)}"
                                             class="px-2 py-2 shrink-0 w-[78px]">
                                             <option value="">-- Letra --</option>
-                                            ${state.votingOptions.map((opt, idx) => {
+                                            ${orderedVotingOptions().map((opt, idx) => {
                                                 const isOwn = !opt.isOfficial && (opt.authorIds || []).includes(pl.id);
                                                 if (isOwn || validatedAuthorOf(opt)) return '';
-                                                return `<option value="${escapeHTML(opt.id)}" ${(state.votes || {})[pl.id] === opt.id ? 'selected' : ''}>${optionLetter(idx)}</option>`;
+                                                return `<option value="${escapeHTML(opt.id)}" ${(state.votes || {})[pl.id] === opt.id ? 'selected' : ''}>${optionLetterOf(opt, idx)}</option>`;
                                             }).join('')}
                                         </select>
                                     </div>`;
@@ -3314,7 +3502,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
                         <div class="panel-show p-3.5 relative">
                             <h3 class="font-display text-base font-extrabold text-cyan-300 mb-2.5">🎭 Revelação das alternativas</h3>
                             <div class="space-y-2.5 stagger ${(state.votingOptions || []).length > 8 ? 'reveal-many' : ''}">
-                                ${state.votingOptions.map((opt, idx) => {
+                                ${orderedVotingOptions().map((opt, idx) => {
                                     const st = optionStyle(idx);
                                     const validatedAuthorId = validatedAuthorOf(opt);
                                     const authors = opt.isOfficial
@@ -3330,7 +3518,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
                                         .filter(Boolean);
                                     return `<div class="reveal-option ${opt.isOfficial ? 'reveal-option-official' : ''}">
                                         <div class="flex items-start gap-3">
-                                            <span class="read-option-letter" style="background:${st.bg};box-shadow:0 4px 0 ${st.shadow}">${optionLetter(idx)}</span>
+                                            <span class="read-option-letter" style="background:${st.bg};box-shadow:0 4px 0 ${st.shadow}">${optionLetterOf(opt, idx)}</span>
                                             <span class="min-w-0 flex-1">
                                                 <span class="block text-[15px] font-extrabold text-white leading-snug">${escapeHTML(opt.text)}</span>
                                                 <span class="block text-xs font-black mt-1 ${opt.isOfficial || validatedAuthorId ? 'text-emerald-300' : 'text-purple-300'}">${authors}</span>
