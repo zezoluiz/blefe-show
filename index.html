@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <meta name="blefe-version" content="2026-12-26.5">
+    <meta name="blefe-version" content="2027-01-01.1">
     <title>Blefe Show - Jogo de Perguntas</title>
     <link rel="icon" type="image/svg+xml" href="avatars/personagem-01.svg">
     <script src="https://cdn.tailwindcss.com"></script>
@@ -588,7 +588,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
         const AVATARS = [
             ...Array.from({ length: 24 }, (_, i) => 'familia-' + String(i + 1).padStart(2, '0'))
                 .filter(id => id !== 'familia-11'),
-            ...Array.from({ length: 12 }, (_, i) => 'personagem-' + String(i + 1).padStart(2, '0'))
+            ...Array.from({ length: 13 }, (_, i) => 'personagem-' + String(i + 1).padStart(2, '0'))
         ];
         const DEFAULT_AVATAR = 'familia-01';
         // Salas e aparelhos antigos guardavam emoji: traduz para o personagem
@@ -609,7 +609,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
         const BLUFF_TIMER_OPTIONS = [0, 60, 90, 120];
         const MAX_NAME_LENGTH = 24;
         const MAX_BLUFF_LENGTH = 300;
-        const APP_VERSION = '2026-12-26.5';
+        const APP_VERSION = '2027-01-01.1';
 
         // ==========================================
         // ESTADO GLOBAL DO JOGO
