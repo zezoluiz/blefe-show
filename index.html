@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <meta name="blefe-version" content="2027-01-01.3">
+    <meta name="blefe-version" content="2027-01-01.4">
     <meta name="color-scheme" content="dark">
     <title>Blefe Show — engane a família! 🎭</title>
     <link rel="icon" type="image/svg+xml" href="avatars/personagem-01.svg">
@@ -60,7 +60,7 @@
         }
         /* Logo ilustrada sem fundo: sempre inteira (contain), nunca cortada. */
         .logo-img-header{ height:40px; width:auto; max-width:72px; object-fit:contain; filter:drop-shadow(0 2px 6px rgba(0,0,0,.45)); }
-        .logo-img-home{ display:block; margin:0 auto; width:118px; max-width:54vw; height:auto; max-height:92px; object-fit:contain; filter:drop-shadow(0 6px 16px rgba(0,0,0,.45)); }
+        .logo-img-home{ display:block; margin:0 auto; width:98px; max-width:54vw; height:auto; max-height:76px; object-fit:contain; filter:drop-shadow(0 6px 16px rgba(0,0,0,.45)); }
         @media (min-width:640px){ .logo-img-home{ width:224px; max-height:176px; } }
         .marquee-lights{ height:10px; background-image:radial-gradient(circle 4px at 10px 5px,#ffe066 96%,transparent),radial-gradient(circle 4px at 30px 5px,#ff7eb0 96%,transparent),radial-gradient(circle 4px at 50px 5px,#67e8f9 96%,transparent); background-size:60px 10px; background-repeat:repeat-x; animation:marqueeBlink 1.1s steps(2,start) infinite; }
         @keyframes marqueeBlink{ 50%{ filter:brightness(1.55) saturate(1.3);} }
@@ -132,24 +132,30 @@
         /* Letra de quem acertou na escrita: sai do jogo, cinza, com
            comemoração (avatar + nome) e sem aceitar voto. */
         .vote-letter-btn.vote-letter-validated{ opacity:1; filter:grayscale(.85); border-color:#a7f3d0; }
-        .vote-letter-winner{ display:flex; align-items:center; gap:5px; max-width:100%; min-width:0; font-size:12px; font-weight:900;
-            text-transform:uppercase; letter-spacing:.05em; background:rgba(6,78,59,.75); border:2px solid #6ee7b7;
-            border-radius:999px; padding:2px 8px 2px 3px; }
-        .vote-letter-winner-text{ display:flex; flex-direction:column; min-width:0; line-height:1.1; }
-        .vote-letter-winner .vote-letter-winner-name{ white-space:normal; overflow-wrap:anywhere; min-width:0; text-transform:none; letter-spacing:0; }
-        .vote-letter-winner .avatar-img{ width:22px; height:22px; border-width:2px; }
-        .vote-letter-grid-many .vote-letter-winner{ font-size:12px; letter-spacing:0; padding:2px 6px 2px 3px; gap:3px; }
-        .vote-letter-grid-many .vote-letter-winner .avatar-img{ width:18px; height:18px; }
+        /* Selo de quem acertou: duas linhas centradas (avatar + "Acertou!"
+           / nome). O nome NUNCA quebra no meio da palavra: fica numa linha
+           só e, se for comprido demais para a letra, encolhe com reticências
+           (o nome inteiro segue no aria-label do botão e no resultado). */
+        .vote-letter-winner{ display:flex; flex-direction:column; align-items:center; gap:1px; width:100%; max-width:100%; min-width:0;
+            font-size:12px; font-weight:900; line-height:1.15; background:rgba(6,78,59,.78); border:2px solid #6ee7b7;
+            border-radius:14px; padding:3px 4px; }
+        .vote-letter-winner-top{ display:flex; align-items:center; justify-content:center; gap:4px; max-width:100%; white-space:nowrap; }
+        .vote-letter-winner .vote-letter-winner-name{ display:block; max-width:100%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+        .vote-letter-winner .avatar-img{ width:20px; height:20px; border-width:2px; }
+        .vote-letter-grid-many .vote-letter-winner{ padding:2px 3px; }
+        .vote-letter-grid-many .vote-letter-winner .avatar-img{ width:17px; height:17px; }
+        .vote-letter-btn.vote-letter-validated .vote-letter-big{ font-size:44px; }
+        .vote-letter-grid-many .vote-letter-btn.vote-letter-validated .vote-letter-big{ font-size:32px; }
         .read-option-validated{ opacity:.72; filter:grayscale(.6); }
         /* Com 9+ alternativas (ex.: 12 jogadores = A até L), grade de 3
            colunas compacta: tudo cabe com rolagem mínima e o botão
            continua bem maior que o alvo mínimo de toque de 44px. */
-        .vote-letter-grid-many{ grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
-        .vote-letter-grid-many .vote-letter-btn{ min-height:84px; border-radius:20px; padding:5px 2px; gap:1px; }
+        .vote-letter-grid-many{ grid-template-columns:repeat(3,minmax(0,1fr)); gap:7px; }
+        .vote-letter-grid-many .vote-letter-btn{ min-height:76px; border-radius:20px; padding:4px 2px; gap:1px; }
         .vote-letter-grid-many .vote-letter-shape{ font-size:18px; }
         .vote-letter-shape svg{ width:22px; height:22px; display:block; }
-        .vote-letter-grid-many .vote-letter-shape svg{ width:16px; height:16px; }
-        .vote-letter-grid-many .vote-letter-big{ font-size:40px; }
+        .vote-letter-grid-many .vote-letter-shape svg{ width:15px; height:15px; }
+        .vote-letter-grid-many .vote-letter-big{ font-size:36px; }
         .vote-letter-grid-many .vote-letter-own{ font-size:12px; }
         .player-list-scroll{ max-height:min(44dvh,380px); }
         .qr-box{ width:104px; height:104px; background:#fff; border-radius:18px; padding:7px; border:3px solid rgba(255,255,255,.8); box-shadow:0 5px 0 rgba(13,2,33,.7); flex-shrink:0; }
@@ -329,7 +335,7 @@
             <h2 id="confirm-title" class="font-display text-lg font-extrabold text-white mb-2">Voltar ao início?</h2>
             <p id="confirm-desc" class="text-sm text-slate-300 mb-5">O progresso da partida atual será perdido.</p>
             <div class="grid grid-cols-2 gap-2">
-                <button type="button" onclick="closeConfirmModal()" class="py-2.5 btn-ghost text-sm">Cancelar</button>
+                <button type="button" id="confirm-cancel-btn" onclick="closeConfirmModal()" class="py-2.5 btn-ghost text-sm">Cancelar</button>
                 <button type="button" id="confirm-action-btn" class="py-2.5 btn-pink text-sm">Confirmar</button>
             </div>
         </div>
@@ -642,7 +648,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
         const BLUFF_TIMER_OPTIONS = [0, 60, 90, 120];
         const MAX_NAME_LENGTH = 24;
         const MAX_BLUFF_LENGTH = 300;
-        const APP_VERSION = '2027-01-01.3';
+        const APP_VERSION = '2027-01-01.4';
 
         // ==========================================
         // ESTADO GLOBAL DO JOGO
@@ -1219,8 +1225,9 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
             return list.slice(0, -1).join(', ') + ' e ' + list[list.length - 1];
         }
         // Cartão da revelação: quem escreveu o quê e quem caiu. A resposta
-        // verdadeira aparece uma vez só (no cartão verde do resultado);
-        // aqui a letra dela mostra só quem acertou no voto, sem repetir o texto.
+        // verdadeira aparece uma vez só, no cartão verde do resultado:
+        // nem a letra oficial nem a de quem acertou na escrita repetem o
+        // texto aqui — só dizem quem acertou.
         function revealOptionHTML(opt, idx) {
             const st = optionStyle(idx);
             const validatedAuthorId = validatedAuthorOf(opt);
@@ -1239,7 +1246,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
                 <div class="flex items-start gap-3">
                     <span class="read-option-letter" style="background:${st.bg};box-shadow:0 4px 0 ${st.shadow}">${optionLetterOf(opt, idx)}</span>
                     <span class="min-w-0 flex-1">
-                        ${opt.isOfficial ? '' : `<span class="block text-[15px] font-extrabold text-white leading-snug">${escapeHTML(opt.text)}</span>`}
+                        ${opt.isOfficial || validatedAuthorId ? '' : `<span class="block text-[15px] font-extrabold text-white leading-snug">${escapeHTML(opt.text)}</span>`}
                         <span class="block text-[13px] font-black mt-1 ${opt.isOfficial || validatedAuthorId ? 'text-emerald-300' : 'text-purple-200'}">${authors}</span>
                         <span class="flex flex-wrap items-center gap-1.5 mt-2">
                             ${optVoters.length
@@ -1268,10 +1275,10 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
         // Uma linha de resumo da sala (#85): sem selos técnicos.
         function roomSummaryText(room, includeCount) {
             const parts = [`${room.totalRounds || 5} rodadas`,
-                room.narratorMode === 'ROTATING' ? 'narração revezando' : 'uma pessoa narra todas'];
+                room.narratorMode === 'ROTATING' ? 'revezando a narração' : 'uma pessoa narra'];
             const secs = validBluffTimer(room.bluffTimerSeconds);
-            if (secs) parts.push(`${secs}s para escrever`);
-            if (includeCount) parts.push(`${(room.players || []).length} pessoas na sala`);
+            if (secs) parts.push(`${secs}s de escrita`);
+            if (includeCount) parts.push(`${(room.players || []).length} pessoas`);
             return parts.join(' · ');
         }
         function escapeHTML(str) {
@@ -1446,7 +1453,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
                         ${validatedAuthorId ? '' : `<span class="vote-letter-shape" aria-hidden="true">${optionShapeSVG(idx)}</span>`}
                         <span class="vote-letter-big">${letter}</span>
                         ${validatedAuthorId
-                            ? `<span class="vote-letter-winner">${winner ? avatarImg(winner.avatar, 'avatar-xs') : ''}<span class="vote-letter-winner-text"><span>✓ Acertou!</span><span class="vote-letter-winner-name">${winner ? escapeHTML(firstName(winner.name)) : ''}</span></span></span>`
+                            ? `<span class="vote-letter-winner"><span class="vote-letter-winner-top">${winner ? avatarImg(winner.avatar, 'avatar-xs') : ''}<span>✓ Acertou!</span></span><span class="vote-letter-winner-name">${winner ? escapeHTML(firstName(winner.name)) : ''}</span></span>`
                             : isOwn ? '<span class="vote-letter-own">Seu blefe</span>' : ''}
                     </button>`;
                 }).join('')}
@@ -1490,6 +1497,16 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
         }
         function sanitizeName(name) {
             return String(name || '').trim().slice(0, MAX_NAME_LENGTH);
+        }
+        // Nome tem limite de 24 letras: ao chegar nele, avisa na hora —
+        // nada de cortar em silêncio o que a pessoa digitou/colou.
+        function nameLimitHintHTML(id, value) {
+            const atLimit = String(value || '').length >= MAX_NAME_LENGTH;
+            return `<p id="${id}" role="status" class="text-[12.5px] font-bold text-amber-200 mt-1.5 ${atLimit ? '' : 'hidden'}">Você chegou ao limite de ${MAX_NAME_LENGTH} letras do nome — o resto não entra.</p>`;
+        }
+        function updateNameLimitHint(id, value) {
+            const el = document.getElementById(id);
+            if (el) el.classList.toggle('hidden', String(value || '').length < MAX_NAME_LENGTH);
         }
         function sanitizeBluff(text) {
             return String(text || '').trim().slice(0, MAX_BLUFF_LENGTH);
@@ -1896,9 +1913,10 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
             document.getElementById('confirm-modal').classList.add('hidden');
             document.getElementById('confirm-modal').classList.remove('flex');
         }
-        function showConfirmDialog(title, desc, actionLabel, onConfirm) {
+        function showConfirmDialog(title, desc, actionLabel, onConfirm, cancelLabel) {
             document.getElementById('confirm-title').textContent = title;
             document.getElementById('confirm-desc').textContent = desc;
+            document.getElementById('confirm-cancel-btn').textContent = cancelLabel || 'Cancelar';
             const btn = document.getElementById('confirm-action-btn');
             btn.textContent = actionLabel;
             btn.dataset.ownSound = '1';
@@ -1914,9 +1932,9 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
             if (state.screen === 'SETUP') return;
             showConfirmDialog('Voltar para o início?',
                 state.online.enabled
-                    ? 'Você sai da sala e não volta para esta partida.'
+                    ? 'Você sai da sala neste celular e não volta para esta partida. Seus pontos se perdem.'
                     : 'A partida atual acaba e os pontos se perdem.',
-                'Sair da partida',
+                state.online.enabled ? 'Sair da sala' : 'Sair da partida',
                 () => {
                     if (state.online.enabled) leaveOnlineRoom();
                     else {
@@ -1927,7 +1945,27 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
                         state.bluffError = '';
                         render();
                     }
-                });
+                },
+                state.online.enabled ? 'Ficar na sala' : 'Ficar na partida');
+        }
+
+        // "Sair da sala" sempre confirma antes: um toque errado não tira
+        // ninguém (muito menos uma criança) da partida. A consequência
+        // muda conforme o momento — lobby, partida rolando ou fim.
+        function confirmLeaveOnlineRoom(encerrar) {
+            const phase = (state.online.roomData || {}).phase || '';
+            const desc = encerrar
+                ? 'A partida já acabou. Você sai da sala e volta para a tela inicial — se a galera pedir revanche, você fica de fora.'
+                : phase === 'LOBBY'
+                    ? 'Você sai da sala e volta para a tela inicial. Para voltar, precisa entrar de novo com o código da sala.'
+                    : phase === 'ROUND_RESULTS' || phase === 'FINAL_RESULTS' || phase === 'ENDED'
+                        ? 'Você sai da sala e volta para a tela inicial. Se a galera continuar jogando, você fica de fora.'
+                        : 'Você sai da partida neste celular e não volta para esta rodada. Seus pontos nesta partida se perdem.';
+            showConfirmDialog(encerrar ? 'Encerrar a sala e sair?' : 'Sair da sala?',
+                desc,
+                encerrar ? 'Encerrar e sair' : 'Sair da sala',
+                () => leaveOnlineRoom(),
+                'Ficar na sala');
         }
 
         // ==========================================
@@ -3516,6 +3554,12 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
                 }
                 if (screenChanged) animateScores(container);
                 if (scrollChanged) window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+                // A dica de rolar só aparece se a lista realmente transborda.
+                const playerList = document.getElementById('local-player-list');
+                const listHint = document.getElementById('local-list-hint');
+                if (playerList && listHint) {
+                    listHint.classList.toggle('hidden', !(playerList.scrollHeight > playerList.clientHeight + 1));
+                }
             });
 
             // SUSPENSE DO DRUMROLL: segura a revelação ~1,9 s (pulável
@@ -3535,6 +3579,11 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
 
             // TELA INICIAL (SETUP)
             if (state.screen === 'SETUP') {
+                const modeExplanation = {
+                    ONLINE: 'Cada um joga no seu celular, entrando com o código da sala. Quem narra lê as respostas em voz alta.',
+                    NARRATOR: 'Um celular só: uma pessoa lê as respostas em voz alta e anota os votos de todos.',
+                    CLASSIC: 'Um celular só, passando de mão em mão: cada um escreve e vota em segredo, sem os outros olharem.'
+                }[state.gameMode] || '';
                 container.innerHTML = `
                     <div class="glass-card rounded-3xl p-[12px] sm:p-6 animate-pop space-y-2.5 sm:space-y-3">
                         <div class="text-center">
@@ -3555,24 +3604,25 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
 
                         <div class="grid grid-cols-3 gap-1.5 sm:gap-2">
                             <button type="button" onclick="setGameMode('ONLINE')" aria-pressed="${state.gameMode === 'ONLINE'}"
-                                class="choice-card p-2 sm:p-3 text-left text-purple-100 ${state.gameMode === 'ONLINE' ? 'choice-on-green' : ''}">
-                                <span class="font-bold text-[13px] sm:text-sm block leading-tight">🌐 Cada um no celular</span>
-                                <span class="block text-[12.5px] leading-tight opacity-90 mt-1">Cada um no seu celular, com código de sala.</span>
+                                class="choice-card px-1.5 py-2 sm:p-3 text-center text-purple-100 ${state.gameMode === 'ONLINE' ? 'choice-on-green' : ''}">
+                                <span class="block text-[24px] leading-none mb-0.5" aria-hidden="true">🌐</span>
+                                <span class="font-extrabold text-[13.5px] sm:text-sm block leading-tight">Cada um no celular</span>
                             </button>
                             <button type="button" onclick="setGameMode('NARRATOR')" aria-pressed="${state.gameMode === 'NARRATOR'}"
-                                class="choice-card p-2 sm:p-3 text-left text-purple-100 ${state.gameMode === 'NARRATOR' ? 'choice-on-pink' : ''}">
-                                <span class="font-bold text-[13px] sm:text-sm block leading-tight">🎙️ Narrador (local)</span>
-                                <span class="block text-[12.5px] leading-tight opacity-90 mt-1">Um celular só: uma pessoa lê e anota os votos de todos.</span>
+                                class="choice-card px-1.5 py-2 sm:p-3 text-center text-purple-100 ${state.gameMode === 'NARRATOR' ? 'choice-on-pink' : ''}">
+                                <span class="block text-[24px] leading-none mb-0.5" aria-hidden="true">🎙️</span>
+                                <span class="font-extrabold text-[13.5px] sm:text-sm block leading-tight">Narrador (local)</span>
                             </button>
                             <button type="button" onclick="setGameMode('CLASSIC')" aria-pressed="${state.gameMode === 'CLASSIC'}"
-                                class="choice-card p-2 sm:p-3 text-left text-purple-100 ${state.gameMode === 'CLASSIC' ? 'choice-on-cyan' : ''}">
-                                <span class="font-bold text-[13px] sm:text-sm block leading-tight">📱 Passa o celular</span>
-                                <span class="block text-[12.5px] leading-tight opacity-90 mt-1">Um celular só, passando de mão em mão em segredo.</span>
+                                class="choice-card px-1.5 py-2 sm:p-3 text-center text-purple-100 ${state.gameMode === 'CLASSIC' ? 'choice-on-cyan' : ''}">
+                                <span class="block text-[24px] leading-none mb-0.5" aria-hidden="true">📱</span>
+                                <span class="font-extrabold text-[13.5px] sm:text-sm block leading-tight">Passa o celular</span>
                             </button>
                         </div>
+                        <p class="panel-show px-3.5 py-2 text-center text-[13px] leading-snug font-bold text-purple-100" aria-live="polite">${modeExplanation}</p>
 
                         ${state.gameMode === 'ONLINE' ? `
-                            <div class="panel-show p-3 sm:p-4 space-y-3">
+                            <div class="panel-show p-3 sm:p-4 space-y-2.5 sm:space-y-3">
                                 ${state.online.error ? `<div class="p-2.5 rounded-xl bg-rose-500/20 border border-rose-500/50 text-rose-200 text-[13px] font-semibold" role="alert">${escapeHTML(state.online.error)}</div>` : ''}
                                 ${state.online.statusText ? `<div class="p-2.5 rounded-xl bg-indigo-500/20 text-indigo-200 text-[13px] font-semibold">${escapeHTML(state.online.statusText)}</div>` : ''}
                                 ${state.online.inviteCode ? `
@@ -3582,11 +3632,14 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
                                             <h3 class="font-display text-xl font-extrabold text-white">Entrar na sala ${escapeHTML(state.online.inviteCode)}</h3>
                                             <p class="text-[13px] text-slate-200">É só escolher nome e avatar para entrar. O código já veio no link!</p>
                                         </div>
-                                        <div class="flex items-center gap-2">
-                                            ${avatarPickerButton('online', state.online.myAvatar)}
-                                            <input id="online-name-input" type="text" maxlength="${MAX_NAME_LENGTH}" placeholder="Seu nome" value="${escapeHTML(state.online.myName)}"
-                                                oninput="state.online.myName = this.value" aria-label="Seu nome"
-                                                class="flex-1 min-w-0 h-[52px] px-3">
+                                        <div>
+                                            <div class="flex items-center gap-2">
+                                                ${avatarPickerButton('online', state.online.myAvatar)}
+                                                <input id="online-name-input" type="text" maxlength="${MAX_NAME_LENGTH}" placeholder="Seu nome" value="${escapeHTML(state.online.myName)}"
+                                                    oninput="state.online.myName = this.value; updateNameLimitHint('online-name-hint', this.value)" aria-label="Seu nome"
+                                                    class="flex-1 min-w-0 h-[52px] px-3">
+                                            </div>
+                                            ${nameLimitHintHTML('online-name-hint', state.online.myName)}
                                         </div>
                                         <button type="button" onclick="joinOnlineRoom(false)" ${busyAttrs('joinRoom')} class="w-full py-3.5 btn-green text-lg">
                                             Entrar na sala ${escapeHTML(state.online.inviteCode)} 🚀
@@ -3611,11 +3664,14 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
                                         class="py-3 text-base ${state.online.tab === 'JOIN' ? 'btn-primary' : 'btn-ghost'}">📱 Entrar com código</button>
                                 </div>
 
-                                <div class="flex items-center gap-2">
-                                    ${avatarPickerButton('online', state.online.myAvatar)}
-                                    <input id="online-name-input" type="text" maxlength="${MAX_NAME_LENGTH}" placeholder="Seu nome" value="${escapeHTML(state.online.myName)}"
-                                        oninput="state.online.myName = this.value" aria-label="Seu nome"
-                                        class="flex-1 min-w-0 h-[52px] px-3">
+                                <div>
+                                    <div class="flex items-center gap-2">
+                                        ${avatarPickerButton('online', state.online.myAvatar)}
+                                        <input id="online-name-input" type="text" maxlength="${MAX_NAME_LENGTH}" placeholder="Seu nome" value="${escapeHTML(state.online.myName)}"
+                                            oninput="state.online.myName = this.value; updateNameLimitHint('online-name-hint', this.value)" aria-label="Seu nome"
+                                            class="flex-1 min-w-0 h-[52px] px-3">
+                                    </div>
+                                    ${nameLimitHintHTML('online-name-hint', state.online.myName)}
                                 </div>
 
                                 ${state.online.tab === 'CREATE' ? `
@@ -3666,21 +3722,24 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
                             <!-- Cadastro de jogadores local -->
                             <div class="space-y-3">
                                 ${state.localError ? `<div class="p-2.5 rounded-xl bg-amber-500/20 border border-amber-400/50 text-amber-200 text-[13px] font-semibold" role="alert">${escapeHTML(state.localError)}</div>` : ''}
-                                <div class="flex gap-2 items-center">
-                                    <button type="button" onclick="openAvatarPicker('local')" aria-label="Escolher avatar do jogador" class="btn-ghost p-1 grid place-items-center shrink-0">${avatarImg(state.selectedAvatar, 'avatar-sm')}</button>
-                                    <input id="new-player-name" type="text" maxlength="${MAX_NAME_LENGTH}" placeholder="Nome do jogador"
-                                        value="${escapeHTML(state.draftPlayerName)}"
-                                        oninput="state.draftPlayerName = this.value"
-                                        onkeydown="if(event.key==='Enter') addPlayer()" aria-label="Nome do jogador"
-                                        class="flex-1 min-w-0 h-[52px] px-3.5">
-                                    <button type="button" onclick="addPlayer()" class="px-3 py-2.5 btn-pink shrink-0 text-sm">
-                                        + Adicionar
-                                    </button>
+                                <div>
+                                    <div class="flex gap-2 items-center">
+                                        <button type="button" onclick="openAvatarPicker('local')" aria-label="Escolher avatar do jogador" class="btn-ghost p-1 grid place-items-center shrink-0">${avatarImg(state.selectedAvatar, 'avatar-sm')}</button>
+                                        <input id="new-player-name" type="text" maxlength="${MAX_NAME_LENGTH}" placeholder="Nome"
+                                            value="${escapeHTML(state.draftPlayerName)}"
+                                            oninput="state.draftPlayerName = this.value; updateNameLimitHint('local-name-hint', this.value)"
+                                            onkeydown="if(event.key==='Enter') addPlayer()" aria-label="Nome do jogador"
+                                            class="flex-1 min-w-0 h-[52px] px-3.5">
+                                        <button type="button" onclick="addPlayer()" class="px-3 py-2.5 btn-pink shrink-0 text-sm">
+                                            + Adicionar
+                                        </button>
+                                    </div>
+                                    ${nameLimitHintHTML('local-name-hint', state.draftPlayerName)}
                                 </div>
 
                                 <div class="flex items-center justify-between gap-2">
                                     <span class="text-sm font-extrabold text-purple-100">👥 ${state.players.length} ${state.players.length === 1 ? 'jogador' : 'jogadores'}</span>
-                                    ${state.players.length > 3 ? '<span class="text-[12.5px] font-bold text-purple-300">Role a lista para ver todos</span>' : ''}
+                                    <span id="local-list-hint" class="text-[12.5px] font-bold text-purple-300 hidden">Role a lista para ver todos</span>
                                 </div>
                                 <div id="local-player-list" class="space-y-2 max-h-56 overflow-y-auto custom-scrollbar pr-1 stagger">
                                     ${state.players.length === 0 ? `
@@ -3749,7 +3808,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
                             <p class="text-sm font-bold text-purple-100">${isInput
                                 ? `Rodada ${room.currentRound} de ${room.totalRounds || 5} — ${sentCount} de ${expectedSenders.length} já enviaram o blefe.`
                                 : 'Mande o convite e espere a galera entrar. Precisa de pelo menos 3 pessoas (contando você) para começar.'}</p>
-                            <p class="text-[13px] font-bold text-purple-300 mt-1.5">${escapeHTML(roomSummaryText(room, false))}</p>
+                            <p class="text-[12.5px] font-bold text-purple-300 mt-1.5">${escapeHTML(roomSummaryText(room, false))}</p>
                             ${connBadge ? `<p class="mt-2">${connBadge}</p>` : ''}
                         </div>
                         ${!isInput ? invitePanelHTML() : ''}
@@ -3792,7 +3851,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
                                     : `<p class="text-center text-sm font-bold text-purple-200 py-2">${hostName ? `Aguardando ${escapeHTML(hostName)} começar…` : 'Aguardando quem comanda a sala…'}</p>`
                             }
                         </div>
-                        <button onclick="leaveOnlineRoom()" ${busyAttrs('leaveRoom')} class="w-full py-2.5 btn-ghost text-sm">Sair da sala</button>
+                        <button onclick="confirmLeaveOnlineRoom()" ${busyAttrs('leaveRoom')} class="w-full py-2.5 btn-ghost text-sm">Sair da sala</button>
                     </div>
                 `;
                 return;
@@ -3817,7 +3876,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
                             <p class="text-right text-[12.5px] font-bold text-purple-300 mt-1"><span id="online-bluff-count">${state.draftBluffText.length}/${MAX_BLUFF_LENGTH}</span></p>
                         </div>
                         <button onclick="submitOnlineBluff()" ${expired ? 'disabled style="opacity:.55;pointer-events:none"' : busyAttrs('submitBluff')} class="w-full py-4 btn-primary text-xl">${expired ? '⏰ Tempo esgotado' : 'Enviar meu blefe 🤫'}</button>
-                        <button onclick="leaveOnlineRoom()" ${busyAttrs('leaveRoom')} class="w-full py-2.5 btn-ghost text-sm">Sair da sala</button>
+                        <button onclick="confirmLeaveOnlineRoom()" ${busyAttrs('leaveRoom')} class="w-full py-2.5 btn-ghost text-sm">Sair da sala</button>
                     </div>
                 `;
                 return;
@@ -3846,10 +3905,10 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
                         ${room.phase === 'LOBBY' && hostName ? `<p class="text-[13px] font-bold text-purple-300 mb-4">Aguardando ${escapeHTML(hostName)} começar…</p>` : ''}
                         ${state.online.avatarWarning ? `<div class="p-2.5 rounded-xl bg-amber-500/20 border border-amber-400/50 text-amber-200 text-[13px] font-semibold mb-4 text-left">${escapeHTML(state.online.avatarWarning)}</div>` : ''}
                         ${room.phase === 'LOBBY' ? `<div class="text-left mb-4">${invitePanelHTML()}</div>
-                        <p class="text-[13px] font-bold text-purple-300 mb-4">${escapeHTML(roomSummaryText(room, true))}</p>${connBadge ? `<p class="mb-4">${connBadge}</p>` : ''}` : ''}
+                        <p class="text-[12.5px] font-bold text-purple-300 mb-4">${escapeHTML(roomSummaryText(room, true))}</p>${connBadge ? `<p class="mb-4">${connBadge}</p>` : ''}` : ''}
                         ${room.phase === 'INPUT' ? `<div class="text-left mb-4">${timerHTML(room)}</div>` : ''}
                         ${state.online.error ? `<div class="p-2.5 rounded-xl bg-rose-500/20 border border-rose-500/50 text-rose-200 text-[13px] font-semibold mb-4" role="alert">${escapeHTML(state.online.error)}</div>` : ''}
-                        <button onclick="leaveOnlineRoom()" ${busyAttrs('leaveRoom')} class="px-5 py-2.5 btn-ghost text-sm">Sair da sala</button>
+                        <button onclick="confirmLeaveOnlineRoom()" ${busyAttrs('leaveRoom')} class="px-5 py-2.5 btn-ghost text-sm">Sair da sala</button>
                     </div>
                 `;
                 return;
@@ -3866,18 +3925,19 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
                 const iValidated = isValidatedPlayer(myId, state.submissions);
                 if (iValidated) {
                     const me = state.players.find(pl => pl.id === myId);
+                    const manyLetters = state.votingOptions.length > 8;
                     container.innerHTML = `
-                    <div class="glass-card relative rounded-3xl p-3.5 sm:p-7 animate-pop space-y-3">
+                    <div class="glass-card relative rounded-3xl ${manyLetters ? 'p-3 space-y-2' : 'p-3.5 space-y-3'} sm:p-7 animate-pop">
                         ${confettiHTML(24)}
                         <div class="text-center above-confetti">
-                            <div class="flex justify-center mb-1"><span class="relative inline-block"><span class="wiggle absolute -top-4 left-1/2 -translate-x-1/2 text-3xl z-10">🎉</span><span class="winner-glow inline-block">${avatarImg(me ? me.avatar : state.online.myAvatar, 'avatar-md')}</span></span></div>
-                            <h2 class="font-display text-[22px] leading-tight font-extrabold text-white">🎉 Você escreveu a verdade!</h2>
-                            <p class="text-sm text-purple-200 mt-1">Sua letra saiu do jogo e você já garantiu <strong class="text-emerald-300">+3 pontos</strong> nesta rodada. Agora é só torcer 🍿</p>
+                            <div class="flex justify-center ${manyLetters ? 'mb-0.5' : 'mb-1'}"><span class="relative inline-block"><span class="wiggle absolute -top-4 left-1/2 -translate-x-1/2 text-3xl z-10">🎉</span><span class="winner-glow inline-block">${avatarImg(me ? me.avatar : state.online.myAvatar, manyLetters ? 'avatar-sm' : 'avatar-md')}</span></span></div>
+                            <h2 class="font-display ${manyLetters ? 'text-[20px]' : 'text-[22px]'} leading-tight font-extrabold text-white">🎉 Você escreveu a verdade!</h2>
+                            <p class="${manyLetters ? 'text-[13px]' : 'text-sm'} text-purple-200 mt-0.5">Sua letra saiu do jogo e você já garantiu <strong class="text-emerald-300">+3 pontos</strong>. Agora é só torcer 🍿</p>
                         </div>
-                        ${state.currentQuestion ? `<div class="question-card p-2.5 flip-in above-confetti"><p class="font-display text-[17px] leading-snug font-bold text-center">${escapeHTML(state.currentQuestion.q)}</p></div>` : ''}
+                        ${state.currentQuestion ? `<div class="question-card ${manyLetters ? 'p-2' : 'p-2.5'} flip-in above-confetti"><p class="font-display ${manyLetters ? 'text-[15px]' : 'text-[17px]'} leading-snug font-bold text-center">${escapeHTML(state.currentQuestion.q)}</p></div>` : ''}
                         <div class="above-confetti">${letterVoteButtonsHTML(myId, '', 'castOnlineVote', 'castVote', true)}</div>
-                        <p class="text-center text-[13px] font-bold text-purple-200 above-confetti">Você não vota nesta rodada — as letras são só para acompanhar. · ${counter}</p>
-                        <button onclick="leaveOnlineRoom()" ${busyAttrs('leaveRoom')} class="w-full py-2 btn-ghost text-sm above-confetti">Sair da sala</button>
+                        <p class="text-center text-[13px] font-bold text-purple-200 above-confetti">Você não vota nesta rodada — é só acompanhar. · ${counter}</p>
+                        <button onclick="confirmLeaveOnlineRoom()" ${busyAttrs('leaveRoom')} class="w-full py-2 btn-ghost text-sm above-confetti">Sair da sala</button>
                     </div>
                     `;
                     return;
@@ -3889,7 +3949,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
                             <h2 class="font-display text-[22px] leading-tight font-extrabold text-white">Qual letra é a verdadeira?</h2>
                             <p class="text-sm text-purple-200 mt-0.5">Ouça o narrador e toque só na letra 🤫</p>
                         </div>
-                        ${state.currentQuestion ? `<div class="question-card p-2.5 flip-in"><p class="font-display text-[17px] leading-snug font-bold text-center">${escapeHTML(state.currentQuestion.q)}</p></div>` : ''}
+                        ${state.currentQuestion ? `<div class="question-card ${state.votingOptions.length > 8 ? 'p-2' : 'p-2.5'} flip-in"><p class="font-display ${state.votingOptions.length > 8 ? 'text-[15px]' : 'text-[17px]'} leading-snug font-bold text-center">${escapeHTML(state.currentQuestion.q)}</p></div>` : ''}
                         ${state.online.error ? `<div class="p-2.5 rounded-xl bg-rose-500/20 border border-rose-500/50 text-rose-200 text-[13px] font-semibold" role="alert">${escapeHTML(state.online.error)}</div>` : ''}
                         ${state.votingOptions.length === 0
                             ? `<p class="text-center text-sm text-purple-200 py-6 panel-show">Preparando as respostas<span class="waiting-dots"><span>.</span><span>.</span><span>.</span></span></p>`
@@ -3897,7 +3957,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
                         <p class="text-center text-[13px] font-extrabold leading-snug ${myVote ? 'text-emerald-300' : 'text-purple-200'}">
                             ${myVote ? `✅ Você votou na letra ${optionLetterOf(myVoteOpt, myVoteIdx)} — pode trocar até o narrador finalizar.` : 'Toque numa letra para votar.'} · ${counter}
                         </p>
-                        <button onclick="leaveOnlineRoom()" ${busyAttrs('leaveRoom')} class="w-full py-2 btn-ghost text-sm">Sair da sala</button>
+                        <button onclick="confirmLeaveOnlineRoom()" ${busyAttrs('leaveRoom')} class="w-full py-2 btn-ghost text-sm">Sair da sala</button>
                     </div>
                 `;
                 return;
@@ -4137,6 +4197,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
                     : [];
                 const voteCountOf = opt => Object.values(state.votes || {}).filter(id => id === opt.id).length;
                 const validatedOpts = ordered.filter(o => validatedAuthorOf(o));
+                const validatedPlayers = state.players.filter(pl => isValidatedPlayer(pl.id, state.submissions));
                 const bluffOpts = ordered.filter(o => !o.isOfficial && !validatedAuthorOf(o));
                 const biggestBluff = bluffOpts.length
                     ? [...bluffOpts].sort((a, b) => voteCountOf(b) - voteCountOf(a))[0]
@@ -4172,6 +4233,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
                                 <strong class="block text-emerald-800 mb-0.5">✅ Resposta verdadeira${officialOpt ? ` — letra ${optionLetterOf(officialOpt, officialIdx)}` : ''}</strong>
                                 <span class="text-base font-extrabold">${escapeHTML(state.currentQuestion ? state.currentQuestion.a : '')}</span>
                                 <span class="flex flex-wrap items-center gap-1.5 mt-2.5">
+                                    ${validatedPlayers.map(vp => `<span class="vote-chip inline-flex items-center gap-1.5 bg-emerald-600 border border-emerald-700 rounded-full pl-1 pr-2.5 py-0.5 text-[13px] font-extrabold text-white">${avatarImg(vp.avatar, 'avatar-xs')}<span class="vote-chip-name">✅ ${escapeHTML(vp.name)} acertou na escrita (+3)</span></span>`).join('')}
                                     ${officialVoters.length
                                         ? officialVoters.map(vp => `<span class="vote-chip inline-flex items-center gap-1.5 bg-white/60 border border-emerald-600/40 rounded-full pl-1 pr-2.5 py-0.5 text-[13px] font-extrabold text-emerald-900">${avatarImg(vp.avatar, 'avatar-xs')}<span class="vote-chip-name">${escapeHTML(vp.name)} acertou no voto (+2)</span></span>`).join('')
                                         : '<span class="text-[13px] font-bold text-emerald-800">Ninguém acertou no voto</span>'}
@@ -4188,7 +4250,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
                             <button type="button" onclick="toggleRevealAll()" aria-expanded="${state.showAllReveal}" class="w-full py-2.5 mt-3 btn-ghost text-sm">${state.showAllReveal ? 'Mostrar menos' : `Ver todas as ${ordered.length} respostas`}</button>
                         </div>` : ''}
                         ${state.online.enabled && state.online.error ? `<div class="p-2.5 rounded-xl bg-rose-500/20 border border-rose-500/50 text-rose-200 text-[13px] font-semibold above-confetti" role="alert">${escapeHTML(state.online.error)}</div>` : ''}
-                        <div class="sticky-action above-confetti">
+                        <div class="${isPlayerOnline ? 'above-confetti' : 'sticky-action above-confetti'}">
                             ${isPlayerOnline
                                 ? `<p class="text-center text-sm font-bold text-purple-200 py-2">${isFinal ? 'Partida encerrada! Se pedirem revanche, você continua na mesma sala. 🎭' : (hostName ? `Aguardando ${escapeHTML(hostName)} iniciar a próxima rodada…` : 'Aguardando a próxima rodada…')}</p>`
                                 : isFinal
@@ -4199,10 +4261,10 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
                             }
                         </div>
                         ${isPlayerOnline
-                                ? `<button onclick="leaveOnlineRoom()" ${busyAttrs('leaveRoom')} class="w-full py-2.5 btn-ghost text-sm">Sair da sala</button>`
+                                ? `<button onclick="confirmLeaveOnlineRoom()" ${busyAttrs('leaveRoom')} class="w-full py-2.5 btn-ghost text-sm">Sair da sala</button>`
                                 : isFinal
                                     ? (state.online.enabled
-                                        ? `<button onclick="leaveOnlineRoom()" ${busyAttrs('leaveRoom')} class="w-full py-2.5 btn-ghost text-sm">Encerrar a sala e sair</button>`
+                                        ? `<button onclick="confirmLeaveOnlineRoom(true)" ${busyAttrs('leaveRoom')} class="w-full py-2.5 btn-ghost text-sm">Encerrar a sala e sair</button>`
                                         : `<button onclick="state.screen='SETUP'; render();" class="w-full py-2.5 btn-ghost text-sm">Voltar ao início</button>`)
                                     : ''}
                     </div>
