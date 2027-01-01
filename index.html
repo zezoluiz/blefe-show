@@ -264,15 +264,16 @@
 
     <!-- Modal de Regras -->
     <div id="rules-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
-        <div class="glass-card rounded-3xl p-6 max-w-md w-full animate-pop">
+        <div class="glass-card rounded-3xl p-6 max-w-md w-full max-h-[92dvh] overflow-y-auto animate-pop">
             <h2 class="font-display text-xl font-extrabold text-white mb-3">📖 Como Jogar</h2>
-            <ul class="space-y-2.5 text-sm text-slate-300 mb-5">
+            <ul class="space-y-2.5 text-sm text-slate-300 mb-4">
                 <li>• <strong class="text-white">Escreva seu blefe:</strong> Uma palavra rara ou curiosidade aparece. Invente uma resposta convincente (ou escreva a verdadeira se souber!).</li>
                 <li>• <strong class="text-white">Validação:</strong> Antes da votação, o narrador confere quem acertou o significado na escrita. Quem acertou ganha <span class="text-emerald-400 font-bold">+3 pts</span>, a letra dele sai do jogo (fica cinza com “✅ Acertou!”) e ele não vota naquela rodada.</li>
                 <li>• <strong class="text-white">Votação só pela letra:</strong> O narrador lê as alternativas embaralhadas (A, B, C...) e cada um vota só na letra, sem ver o texto escrito. Votar na resposta oficial vale <span class="text-emerald-400 font-bold">+2 pts</span>.</li>
                 <li>• <strong class="text-white">Blefe que engana:</strong> Você ganha <span class="text-amber-400 font-bold">+1 pt</span> para cada amigo que cair no seu blefe, até o teto de <span class="text-amber-400 font-bold">+5 pts</span> por rodada. No modo narrador rotativo, se ninguém acertar, o narrador ganha +2 pts.</li>
                 <li>• <strong class="text-white">Proibido autovoto:</strong> Ninguém pode votar na própria resposta.</li>
             </ul>
+            <p class="text-[11px] leading-snug text-slate-400 mb-4">🎵 Música de fundo: “DAIQUIRI, PLEASE”, de <a class="underline" href="https://freesound.org/people/MadGravityStudio/sounds/826685/" target="_blank" rel="noopener">Mad Gravity Studio</a>, sob <a class="underline" href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC-BY 4.0</a> (trecho em loop). Demais sons são gravações CC0; créditos completos em CREDITOS-SONS.md no repositório.</p>
             <button type="button" onclick="closeRulesModal()" class="w-full py-3 btn-primary text-lg">Entendi!</button>
             <button type="button" onclick="resetQuestionHistory(); closeRulesModal();" class="w-full py-2 mt-2 btn-ghost text-xs">Resetar histórico de perguntas deste aparelho</button>
         </div>
@@ -681,6 +682,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
         const soundBuffers = {};
         let soundsScriptState = 'idle'; // idle|loading|loaded|failed
         let soundsDecodeStarted = false;
+        let soundsDecodeFinished = false; // true quando todos os decodes foram tentados
         let audioUnlocked = false; // nada toca antes do 1º toque
         const activeSources = new Set(); // {src, gain, canal, nome}
         const stageTimers = new Set();
@@ -689,7 +691,10 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
         let duckTimer = null;
         // Durações (s) dos sons processados, p/ sequenciar sem atropelar.
         const SOUND_DUR = { vinheta: 2.2, sting: 1.27, aplausosCurto: 2.3, aplausosLongo: 3.8, risada: 2.35, drumroll: 1.95, acerto: 0.45, pontos: 0.5, erro: 1.55, entrada: 1.05, enviar: 1.0, votar: 0.55, clique: 0.14, timer: 1.05, vitoria: 3.75 };
-        const SOUND_GAIN = { clique: 0.9, votar: 0.75, enviar: 0.9, entrada: 0.9, acerto: 0.85, pontos: 0.8, timer: 0.9 };
+        // clique/votar mais altos (eram 0,9/0,75 e sumiam no celular):
+        // pico resultante c/ mestre 0,85 = clique -4,6 dBTP, votar -3,4 dBTP
+        // (sem o mestre: -3,1 / -2,0) — abaixo de -1 dBTP, sem clipping.
+        const SOUND_GAIN = { clique: 1.8, votar: 1.4, enviar: 0.9, entrada: 0.9, acerto: 0.85, pontos: 0.8, timer: 0.9 };
         const SOUND_LOG_ENABLED = /[?&]debugSons\b/.test(window.location.search || '');
         function logSound(nome, canal) {
             if (!SOUND_LOG_ENABLED) return;
@@ -731,7 +736,11 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
             state.soundMuted = !state.soundMuted;
             try { localStorage.setItem(STORAGE_SOUND_KEY, state.soundMuted ? '1' : '0'); } catch (_) {}
             updateSoundButton();
-            if (state.soundMuted) stopAllSounds(); else sfxClick();
+            if (state.soundMuted) {
+                stopAllSounds();
+                // Mutar no suspense: sem drumroll, sem segurar a tela em silêncio.
+                if (revealHold) finishRevealHold();
+            } else sfxClick();
         }
         function ensureAudio() {
             try {
@@ -755,17 +764,35 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
             el.src = 'sons.js?v=' + APP_VERSION;
             el.async = true;
             el.onload = () => { soundsScriptState = 'loaded'; decodeSounds(); };
-            el.onerror = () => { soundsScriptState = 'failed'; }; // fallback cobre
+            el.onerror = () => { soundsScriptState = 'failed'; if (state.musicOn) startMusic(); }; // aí sim, fallback cobre
             document.head.appendChild(el);
         }
         function scheduleSoundsLoad() {
             if (window.requestIdleCallback) requestIdleCallback(loadSoundsScript, { timeout: 2500 });
             else setTimeout(loadSoundsScript, 800);
         }
+        // Enquanto os sons reais carregam/decodificam, o fallback
+        // sintetizado NÃO toca (silêncio transitório de fração de segundo
+        // é melhor que som 8-bit no ouvido). Ele só entra se o script
+        // falhar ou o decode terminar sem aquele som.
+        function synthFallbackAllowed() {
+            return soundsScriptState === 'failed' || soundsDecodeFinished;
+        }
         async function decodeSounds() {
-            if (soundsDecodeStarted || !audioCtx || !window.BLEFE_SOUNDS) return;
+            if (soundsDecodeStarted || !audioCtx) return;
+            if (!window.BLEFE_SOUNDS) {
+                if (soundsScriptState === 'loaded') soundsScriptState = 'failed';
+                return;
+            }
             soundsDecodeStarted = true;
-            for (const nome of Object.keys(window.BLEFE_SOUNDS)) {
+            // Curtos primeiro (clique do 1º toque pronto quase na hora),
+            // música em seguida (troca o silêncio pelo loop real) e o
+            // palco por último — ninguém chega no palco em <1 s.
+            const ordem = ['clique', 'votar', 'enviar', 'entrada', 'acerto', 'pontos', 'timer', 'musica',
+                'sting', 'vinheta', 'drumroll', 'risada', 'erro', 'aplausosCurto', 'aplausosLongo', 'vitoria'];
+            const nomes = ordem.filter(n => window.BLEFE_SOUNDS[n])
+                .concat(Object.keys(window.BLEFE_SOUNDS).filter(n => !ordem.includes(n)));
+            for (const nome of nomes) {
                 try {
                     const bin = atob(window.BLEFE_SOUNDS[nome]);
                     const bytes = new Uint8Array(bin.length);
@@ -774,6 +801,9 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
                     if (nome === 'musica' && state.musicOn) startMusic(); // troca o fallback pela real
                 } catch (_) { /* este som fica no fallback sintetizado */ }
             }
+            soundsDecodeFinished = true;
+            // Se a música não decodificou, agora o fallback pode entrar.
+            if (!soundBuffers.musica && state.musicOn) startMusic();
         }
         // Navegadores só liberam áudio após interação: destrava no 1º toque.
         document.addEventListener('pointerdown', () => {
@@ -801,18 +831,23 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
 
         // Motor: canal 'palco' é exclusivo (som novo para o anterior com
         // fade rápido — palco nunca empilha); 'pessoal'/'curto' convivem.
+        // Retorno distingue o motivo (R1): 'tocou' | 'suprimido' (mudo,
+        // sem toque ainda, aba oculta, contexto suspenso ou cooldown de
+        // toque repetido — silêncio, NUNCA fallback sintetizado) |
+        // 'indisponivel' (buffer ainda não decodificado ou decode falhou
+        // — único caso em que o wrapper pode cogitar o fallback).
         function playBuffer(nome, opts) {
             opts = opts || {};
             const canal = opts.canal || 'curto';
-            if (state.soundMuted || !audioUnlocked || document.hidden) return false;
+            if (state.soundMuted || !audioUnlocked || document.hidden) return 'suprimido';
             const ctx = ensureAudio();
-            if (!ctx || ctx.state !== 'running') return false; // suspenso: não enfileira som velho
+            if (!ctx || ctx.state !== 'running') return 'suprimido'; // suspenso: não enfileira som velho
             const buf = soundBuffers[nome];
-            if (!buf) return false;
+            if (!buf) return 'indisponivel';
             const now = performance.now();
             if (canal === 'curto') {
                 const cooldown = nome === 'clique' ? 70 : 120;
-                if (lastPlayedAt[nome] && now - lastPlayedAt[nome] < cooldown) return false;
+                if (lastPlayedAt[nome] && now - lastPlayedAt[nome] < cooldown) return 'suprimido';
             }
             lastPlayedAt[nome] = now;
             if (canal === 'palco') {
@@ -831,8 +866,8 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
                 src.onended = () => activeSources.delete(entry);
                 src.start(ctx.currentTime + (opts.delay || 0));
                 logSound(nome, canal);
-                return true;
-            } catch (_) { return false; }
+                return 'tocou';
+            } catch (_) { return 'indisponivel'; }
         }
         function stopChannel(canal, fadeSeconds) {
             if (!audioCtx) return;
@@ -901,7 +936,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
                 const start = ctx.currentTime + delay;
                 osc.type = type;
                 osc.frequency.value = freq;
-                gain.gain.setValueAtTime(0.12, start);
+                gain.gain.setValueAtTime(0.05, start); // fallback discreto, nunca estridente
                 gain.gain.exponentialRampToValueAtTime(0.001, start + duration);
                 osc.connect(gain);
                 gain.connect(sfxGain);
@@ -913,14 +948,20 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
         function vibrate(pattern) {
             try { if (navigator.vibrate) navigator.vibrate(pattern); } catch (_) {}
         }
-        function sfxClick() { if (!playBuffer('clique')) playTone(520, 0.06, 'triangle'); }
-        function sfxSend() { if (!playBuffer('enviar')) { playTone(587, 0.09, 'triangle'); playTone(880, 0.12, 'triangle', 0.08); } }
-        function sfxVote() { if (!playBuffer('votar')) { playTone(740, 0.07, 'square'); playTone(988, 0.1, 'square', 0.06); } vibrate(35); }
-        function sfxJoin() { if (!playBuffer('entrada')) { playTone(659, 0.09, 'sine'); playTone(880, 0.12, 'sine', 0.07); } }
-        function sfxDing() { if (!playBuffer('acerto', { canal: 'pessoal' })) { playTone(784, 0.12, 'triangle'); playTone(1047, 0.2, 'triangle', 0.1); } }
+        // Fallback sintetizado só com buffer indisponível E falha
+        // definitiva (script/decode). Cooldown/mudo/oculto = silêncio;
+        // carregando = silêncio transitório (ver synthFallbackAllowed).
+        function needsSynthFallback(resultado) {
+            return resultado === 'indisponivel' && synthFallbackAllowed();
+        }
+        function sfxClick() { if (needsSynthFallback(playBuffer('clique'))) playTone(520, 0.06, 'triangle'); }
+        function sfxSend() { if (needsSynthFallback(playBuffer('enviar'))) { playTone(587, 0.09, 'triangle'); playTone(880, 0.12, 'triangle', 0.08); } }
+        function sfxVote() { if (needsSynthFallback(playBuffer('votar'))) { playTone(740, 0.07, 'triangle'); playTone(988, 0.1, 'triangle', 0.06); } vibrate(35); }
+        function sfxJoin() { if (needsSynthFallback(playBuffer('entrada'))) { playTone(659, 0.09, 'sine'); playTone(880, 0.12, 'sine', 0.07); } }
+        function sfxDing() { if (needsSynthFallback(playBuffer('acerto', { canal: 'pessoal' }))) { playTone(784, 0.12, 'triangle'); playTone(1047, 0.2, 'triangle', 0.1); } }
         function sfxReveal(delaySeconds) {
             stopStageSequence(); // transição nova cancela sequência anterior
-            if (!playBuffer('sting', { canal: 'palco', delay: delaySeconds || 0 })) {
+            if (needsSynthFallback(playBuffer('sting', { canal: 'palco', delay: delaySeconds || 0 }))) {
                 playTone(660, 0.14, 'sine', delaySeconds || 0); playTone(880, 0.18, 'sine', (delaySeconds || 0) + 0.09);
             }
             vibrate(60);
@@ -928,12 +969,12 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
         function sfxStart() { sfxReveal(); vibrate(50); } // sting curto das rodadas seguintes
         function sfxVinheta() {
             stopStageSequence();
-            if (!playBuffer('vinheta', { canal: 'palco' })) {
+            if (needsSynthFallback(playBuffer('vinheta', { canal: 'palco' }))) {
                 [523, 659, 784, 1047].forEach((f, i) => playTone(f, 0.16, 'triangle', i * 0.11));
             }
             vibrate(80);
         }
-        function sfxTimer() { if (!playBuffer('timer', { canal: 'palco' })) { playTone(880, 0.15, 'sine'); playTone(880, 0.15, 'sine', 0.22); } }
+        function sfxTimer() { if (needsSynthFallback(playBuffer('timer', { canal: 'palco' }))) { playTone(880, 0.15, 'sine'); playTone(880, 0.15, 'sine', 0.22); } }
 
         // Maior blefe da rodada: quantas pessoas o blefe mais convincente
         // enganou (mesmas exclusões do computeRoundScores: narrador e
@@ -1017,7 +1058,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
             }
             state.revealSuspense = screen;
             render();
-            if (!playBuffer('drumroll', { canal: 'palco' })) {
+            if (needsSynthFallback(playBuffer('drumroll', { canal: 'palco' }))) {
                 [0, 0.25, 0.5, 0.75, 1.0, 1.25, 1.5].forEach(d => playTone(180, 0.09, 'triangle', d));
                 playTone(392, 0.25, 'triangle', 1.65);
             }
@@ -1038,6 +1079,13 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
             state.revealSuspense = null;
         }
         function skipRevealHold() { finishRevealHold(); }
+        // Reduced-motion ligando no meio do suspense também revela na hora.
+        try {
+            const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+            const onMotionChange = (e) => { if (e.matches && revealHold) finishRevealHold(); };
+            if (motionQuery.addEventListener) motionQuery.addEventListener('change', onMotionChange);
+            else if (motionQuery.addListener) motionQuery.addListener(onMotionChange);
+        } catch (_) {}
 
         // Música de fundo real em loop (AudioBufferSourceNode loop=true,
         // sem salto de emenda de arquivo). Ducking durante sons de palco
@@ -1047,7 +1095,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
             const ctx = ensureAudio();
             if (!ctx) return;
             const buf = soundBuffers.musica;
-            if (!buf) { startSynthMusic(); return; }
+            if (!buf) { if (synthFallbackAllowed()) startSynthMusic(); return; } // carregando: silêncio, sem arpejo sintetizado
             stopSynthMusic();
             try {
                 const src = ctx.createBufferSource();
