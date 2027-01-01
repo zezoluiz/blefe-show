@@ -2944,9 +2944,51 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
             if (c === 'offline') return '<span data-conn-badge class="badge-show bg-rose-500/25 text-rose-200 border border-rose-400/50">🔴 Sem conexão — tentando voltar…</span>';
             return '<span data-conn-badge class="badge-show bg-amber-500/25 text-amber-200 border border-amber-400/50">🟡 Reconectando…</span>';
         }
+        // Assinatura estável da sala: REST e SDK podem entregar as chaves
+        // em ordens diferentes para o MESMO dado; ordenar as chaves faz o
+        // snapshot idêntico ser reconhecido como idêntico.
+        function roomDataSignature(value) {
+            if (Array.isArray(value)) return '[' + value.map(roomDataSignature).join(',') + ']';
+            if (value && typeof value === 'object') {
+                return '{' + Object.keys(value).sort()
+                    .filter(k => value[k] !== undefined)
+                    .map(k => JSON.stringify(k) + ':' + roomDataSignature(value[k]))
+                    .join(',') + '}';
+            }
+            return JSON.stringify(value === undefined ? null : value);
+        }
+        function expectedOnlineScreen(data, players) {
+            const iAmNarrator = data.currentNarratorId === state.online.myPlayerId;
+            const iAmHost = data.hostId === state.online.myPlayerId;
+            if (data.phase === 'LOBBY') return iAmHost ? 'ONLINE_LOBBY' : 'ONLINE_PLAYER_WAIT';
+            if (data.phase === 'INPUT') {
+                if (iAmNarrator) return 'ONLINE_LOBBY';
+                const sent = (data.submissions || []).some(sub => sub.playerId === state.online.myPlayerId);
+                return sent ? 'ONLINE_PLAYER_WAIT' : 'ONLINE_PLAYER_INPUT';
+            }
+            if (data.phase === 'VALIDATION') return iAmNarrator ? 'NARRATOR_PANEL' : 'ONLINE_PLAYER_WAIT';
+            if (data.phase === 'NARRATOR_PANEL') return iAmNarrator ? 'NARRATOR_PANEL' : 'ONLINE_VOTE';
+            if (data.phase === 'ROUND_RESULTS') return 'ROUND_RESULTS';
+            if (data.phase === 'FINAL_RESULTS') return 'FINAL_RESULTS';
+            return state.screen;
+        }
+        function updateConnectionBadgesInPlace() {
+            const html = connectionBadgeHTML();
+            document.querySelectorAll('[data-conn-badge]').forEach(badge => {
+                if (!html) { badge.remove(); return; }
+                const tmp = document.createElement('span');
+                tmp.innerHTML = html;
+                if (tmp.firstElementChild) badge.replaceWith(tmp.firstElementChild);
+            });
+        }
+        function hasFocusedEditableField() {
+            const el = document.activeElement;
+            return !!(el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' ||
+                el.tagName === 'SELECT' || el.isContentEditable));
+        }
         function applyRoomSnapshot(data, fromServer) {
             if (!data) return;
-            const signature = JSON.stringify(data);
+            const signature = roomDataSignature(data);
             // Só dado confirmado pelo servidor marca "ao vivo". Snapshot de
             // cache local pode estar velho (canal travado) e não prova nada.
             if (fromServer) {
@@ -2959,21 +3001,28 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
             // tarde) não pode regredir a tela.
             const prevUpdatedAt = state.online.roomData && state.online.roomData.updatedAt;
             if (fromServer && prevUpdatedAt && data.updatedAt && data.updatedAt < prevUpdatedAt) return;
-            // Mesmo com assinatura igual, re-deriva a tela da fase: a tela
-            // local pode ter divergido (segundo plano, transição otimista)
-            // e um render() cego mantinha a fase errada congelada.
-            lastRoomSignature = signature;
+            const players = Array.isArray(data.players) ? data.players : [];
             if (data.closed || data.phase === 'ENDED') {
                 clearSavedOnlineRoom();
                 resetOnlineLocal('Essa sala não está mais aberta. Confira o código ou crie uma sala nova.');
                 return;
             }
-            const players = Array.isArray(data.players) ? data.players : [];
             if (state.online.myPlayerId && !players.some(pl => pl.id === state.online.myPlayerId)) {
                 clearSavedOnlineRoom();
                 resetOnlineLocal('Você saiu dessa sala. Para voltar, entre de novo com o código.');
                 return;
             }
+            // Snapshot idêntico ao já aplicado E tela local já na fase
+            // certa: não re-renderizar. Era esse render a cada polling de
+            // 5s que destruía o textarea focado e fazia o teclado do
+            // iPhone piscar. A defesa anti-congelamento continua: se a
+            // tela local divergir da fase (segundo plano, transição
+            // otimista), o render acontece na hora, como antes.
+            if (signature === lastRoomSignature && expectedOnlineScreen(data, players) === state.screen) {
+                updateConnectionBadgesInPlace();
+                return;
+            }
+            lastRoomSignature = signature;
             state.online.roomData = data;
             state.online.role = data.hostId === state.online.myPlayerId ? 'HOST' : 'PLAYER';
             state.players = players;
@@ -3000,23 +3049,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
             if (phaseChanged && revealHold && data.phase !== revealHold.screen) cancelRevealHold();
             if (phaseChanged) stopStageSequence(); // sequência da fase anterior não vaza
             state.online.prevPhase = data.phase;
-            if (data.phase === 'LOBBY') {
-                state.screen = state.online.role === 'HOST' ? 'ONLINE_LOBBY' : 'ONLINE_PLAYER_WAIT';
-            } else if (data.phase === 'INPUT') {
-                if (iAmNarrator) state.screen = 'ONLINE_LOBBY';
-                else {
-                    const sent = (data.submissions || []).some(sub => sub.playerId === state.online.myPlayerId);
-                    state.screen = sent ? 'ONLINE_PLAYER_WAIT' : 'ONLINE_PLAYER_INPUT';
-                }
-            } else if (data.phase === 'VALIDATION') {
-                state.screen = iAmNarrator ? 'NARRATOR_PANEL' : 'ONLINE_PLAYER_WAIT';
-            } else if (data.phase === 'NARRATOR_PANEL') {
-                state.screen = iAmNarrator ? 'NARRATOR_PANEL' : 'ONLINE_VOTE';
-            } else if (data.phase === 'ROUND_RESULTS') {
-                state.screen = 'ROUND_RESULTS';
-            } else if (data.phase === 'FINAL_RESULTS') {
-                state.screen = 'FINAL_RESULTS';
-            }
+            state.screen = expectedOnlineScreen(data, players);
             // Sons de transição online moram SÓ aqui: quem executou a
             // ação ouve igual a todo mundo, uma vez só.
             if (phaseChanged && canStage) {
@@ -3047,7 +3080,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
                     beginRevealHold(data.phase, () => { render(); playRoundResultsSounds(ctx); });
                 }
             }
-            render();
+            render({ background: true });
         }
         // Recuperação independente do canal do SDK: busca o documento da
         // sala pela API REST do Firestore (fetch comum, com AbortController
@@ -3138,8 +3171,13 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
                 applyRoomSnapshot(data, true);
             } catch (_) {
                 if (gen !== roomRefreshGen) return;
-                state.online.connection = navigator.onLine === false ? 'offline' : 'reconnecting';
-                render();
+                const nextConnection = navigator.onLine === false ? 'offline' : 'reconnecting';
+                // Erro repetido do polling não re-renderiza a tela (era
+                // outro caminho para destruir o campo focado a cada 5s).
+                if (state.online.connection !== nextConnection) {
+                    state.online.connection = nextConnection;
+                    render({ background: true });
+                }
                 if (force) resetFirestoreChannel();
             }
         }
@@ -3158,9 +3196,13 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
             }, () => {
                 if (gen !== roomListenerGen) return;
                 // Listener caiu: avisa na tela e reassina sozinho.
-                state.online.connection = navigator.onLine === false ? 'offline' : 'reconnecting';
-                state.online.error = 'A conexão caiu por um instante — já estou reconectando…';
-                render();
+                const nextConnection = navigator.onLine === false ? 'offline' : 'reconnecting';
+                const nextError = 'A conexão caiu por um instante — já estou reconectando…';
+                if (state.online.connection !== nextConnection || state.online.error !== nextError) {
+                    state.online.connection = nextConnection;
+                    state.online.error = nextError;
+                    render({ background: true });
+                }
                 roomReconnectTimer = setTimeout(() => {
                     if (gen === roomListenerGen && state.online.enabled && state.online.roomCode === code) {
                         subscribeToRoom(code);
@@ -3209,7 +3251,11 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
                 const m = html.match(/name="blefe-version" content="([^"]+)"/);
                 if (m && m[1] !== APP_VERSION) {
                     const safeScreens = ['SETUP', 'ONLINE_LOBBY', 'ONLINE_PLAYER_WAIT', 'ROUND_RESULTS', 'FINAL_RESULTS'];
-                    if (safeScreens.includes(state.screen) && !state.draftBluffText) {
+                    // Nunca recarregar com campo focado: no iPhone isso
+                    // fecha o teclado no meio da digitação. Mostra o
+                    // banner e a próxima checagem (após o foco sair)
+                    // ou o botão do banner atualiza.
+                    if (safeScreens.includes(state.screen) && !state.draftBluffText && !hasFocusedEditableField()) {
                         location.reload();
                     } else {
                         const banner = document.getElementById('update-banner');
@@ -3241,7 +3287,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
             // Dado velho vira aviso visível (o selo só existe com problema).
             if (age > 12000 && state.online.connection === 'online') {
                 state.online.connection = 'reconnecting';
-                render();
+                render({ background: true });
             }
         }, 1000);
         document.addEventListener('pointerdown', () => {
@@ -3251,7 +3297,10 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
             if (state.online.enabled) { state.online.connection = 'reconnecting'; refreshRoomNow(true); }
         });
         window.addEventListener('offline', () => {
-            if (state.online.enabled) { state.online.connection = 'offline'; render(); }
+            if (state.online.enabled && state.online.connection !== 'offline') {
+                state.online.connection = 'offline';
+                render({ background: true });
+            }
         });
 
         async function leaveOnlineRoom() {
@@ -3655,11 +3704,61 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
                 requestAnimationFrame(tick);
             });
         }
-        function render() {
+        // Render de fundo (snapshot/polling/erro) com campo focado: no
+        // Safari do iPhone, trocar o innerHTML destrói o campo focado,
+        // fecha o teclado com animação e o focus() de restauração
+        // reabre — o teclado pisca. Então, na mesma tela/contexto, o
+        // render de fundo é ADIADO até o foco sair do campo; só selos de
+        // conexão atualizam no lugar. Mudança de fase/contexto (nova
+        // rodada, votação, tempo esgotado) renderiza na hora, e render
+        // de ação do usuário nunca é adiado.
+        let pendingBackgroundRender = false;
+        let pendingBackgroundTimer = null;
+        let lastRenderedContextKey = null;
+        function currentRenderContextKey() {
+            const room = state.online.roomData || {};
+            const q = state.currentQuestion || room.currentQuestion || {};
+            const deadline = room.bluffDeadlineAt || null;
+            return JSON.stringify([
+                state.screen, state.panelStage, state.revealSuspense || '',
+                state.gameMode, state.online.enabled ? state.online.roomCode : '',
+                state.online.tab, state.online.inviteCode || '',
+                state.online.savedRoom ? state.online.savedRoom.code : '',
+                room.phase || '', room.currentNarratorId || '', room.hostId || '',
+                state.currentRound, state.turnIndex,
+                q.id || q.q || '', deadline || '',
+                deadline && Date.now() > deadline ? 'expired' : ''
+            ]);
+        }
+        document.addEventListener('focusout', () => {
+            if (!pendingBackgroundRender) return;
+            if (pendingBackgroundTimer) clearTimeout(pendingBackgroundTimer);
+            // Espera o toque seguinte concluir (ex.: botão Enviar) antes
+            // de aplicar o render adiado; ação do usuário limpa a fila.
+            pendingBackgroundTimer = setTimeout(() => {
+                pendingBackgroundTimer = null;
+                if (pendingBackgroundRender && !hasFocusedEditableField()) render();
+            }, 300);
+        });
+        function render(options) {
             updateHeaderPhase();
             syncBluffTimer();
             const container = document.getElementById('app');
             if (!container) return;
+            const contextKey = currentRenderContextKey();
+            const activeEl = document.activeElement;
+            const focusedEditable = activeEl && container.contains(activeEl) &&
+                (activeEl.tagName === 'INPUT' || activeEl.tagName === 'TEXTAREA' ||
+                 activeEl.tagName === 'SELECT' || activeEl.isContentEditable);
+            if (options && options.background && focusedEditable &&
+                lastRenderedContextKey === contextKey && !state.revealSuspense) {
+                pendingBackgroundRender = true;
+                updateConnectionBadgesInPlace();
+                return;
+            }
+            pendingBackgroundRender = false;
+            if (pendingBackgroundTimer) { clearTimeout(pendingBackgroundTimer); pendingBackgroundTimer = null; }
+            lastRenderedContextKey = contextKey;
             // Snapshot do Firestore re-renderiza a mesma tela: não reiniciar
             // animações nem roubar o foco de quem está digitando o blefe.
             const screenChanged = lastRenderedScreen !== state.screen;
@@ -3845,7 +3944,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
                                 ` : `
                                 <div class="space-y-3">
                                     <p class="text-[13px] text-slate-200">Recebeu um código de 4 letras? É só digitar aqui.</p>
-                                    <input type="text" maxlength="4" placeholder="Código (4 letras)" value="${escapeHTML(state.online.joinCodeInput)}"
+                                    <input id="online-code-input" type="text" maxlength="4" placeholder="Código (4 letras)" value="${escapeHTML(state.online.joinCodeInput)}"
                                         oninput="state.online.joinCodeInput = this.value.toUpperCase()" aria-label="Código da sala"
                                         class="w-full h-[56px] px-3 uppercase tracking-[0.3em] text-center text-xl">
                                     <button type="button" onclick="joinOnlineRoom(false)" ${busyAttrs('joinRoom')} class="w-full py-3 btn-green text-lg">
